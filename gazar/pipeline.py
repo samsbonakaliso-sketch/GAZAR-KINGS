@@ -1,0 +1,158 @@
+﻿"""Stage 4.0: end-to-end, explainable GAZAR analysis pipeline.
+
+Consumes independently collected CLOSED bars for one symbol across D1/H4/H1/M15/M5.
+Connects market regime, structure, scenario ranking, MTF context and fusion. Optional
+entry and portfolio-risk checks are included only when their explicit inputs are supplied.
+This module is research-only: it never sends, modifies, or closes broker orders.
+"""
+from __future__ import annotations
+from dataclasses import dataclass, asdict
+from typing import Any, Iterable, Mapping, Sequence
+
+from .market_engine import Bar, validate_bars
+from .adaptive_engine import AdaptiveMarketEngine, AdaptiveSnapshot
+from .structure_engine import MarketStructureEngine, StructureSnapshot
+from .scenario_engine import ScenarioIntelligenceEngine, ScenarioSnapshot
+from .mtf_engine import MultiTimeframeEngine, MultiTimeframeSnapshot
+from .fusion_engine import MultiTimeframeFusionEngine, FusionSnapshot
+from .entry_management import EntryContext, EntryAssessment, assess_entry
+from .portfolio_risk import PortfolioRiskEngine, PortfolioRiskSnapshot, OpenPosition
+from .strategy_integration import build_advanced_intelligence
+from .session_engine import SessionWindow
+from .event_intelligence import EventRiskConfig, MarketEvent
+
+REQUIRED_TIMEFRAMES = ("D1", "H4", "H1", "M15", "M5")
+
+@dataclass(frozen=True)
+class PipelineSnapshot:
+    symbol: str
+    status: str
+    timeframe_regimes: dict[str, dict]
+    timeframe_structure: dict[str, dict]
+    timeframe_scenarios: dict[str, dict]
+    mtf_context: dict
+    fused_scenarios: dict
+    entry_assessment: dict | None
+    portfolio_risk: dict | None
+    warnings: tuple[str, ...]
+    advanced_intelligence: dict | None = None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+class GazarAnalysisPipeline:
+    """Orchestrates the existing analysis engines without bypassing their safeguards."""
+    def __init__(self, adaptive_engine: AdaptiveMarketEngine | None = None,
+                 structure_engine: MarketStructureEngine | None = None,
+                 scenario_engine: ScenarioIntelligenceEngine | None = None,
+                 mtf_engine: MultiTimeframeEngine | None = None,
+                 fusion_engine: MultiTimeframeFusionEngine | None = None,
+                 portfolio_engine: PortfolioRiskEngine | None = None):
+        self.adaptive_engine = adaptive_engine or AdaptiveMarketEngine()
+        self.structure_engine = structure_engine or MarketStructureEngine()
+        self.scenario_engine = scenario_engine or ScenarioIntelligenceEngine()
+        self.mtf_engine = mtf_engine or MultiTimeframeEngine()
+        self.fusion_engine = fusion_engine or MultiTimeframeFusionEngine()
+        self.portfolio_engine = portfolio_engine or PortfolioRiskEngine()
+
+    @staticmethod
+    def _validate_input(symbol: str, series: Mapping[str, Iterable[Bar]]) -> dict[str, list[Bar]]:
+        if not isinstance(symbol, str) or not symbol.strip():
+            raise ValueError("A non-empty symbol is required.")
+        missing = [tf for tf in REQUIRED_TIMEFRAMES if tf not in series]
+        if missing:
+            raise ValueError("Missing timeframe series: " + ", ".join(missing))
+        materialized: dict[str, list[Bar]] = {}
+        for tf in REQUIRED_TIMEFRAMES:
+            bars = validate_bars(series[tf], timeframe=tf)
+            if not bars:
+                raise ValueError(f"{tf} contains no bars.")
+            materialized[tf] = bars
+        return materialized
+
+    def analyze(self, *, symbol: str, series: Mapping[str, Iterable[Bar]],
+                entry_context: EntryContext | None = None,
+                portfolio_context: Mapping[str, Any] | None = None,
+                strategy_styles: tuple[str, ...] = ("SCALP", "SWING"),
+                maximum_selected_strategies: int = 5,
+                requested_entry_legs: int = 1,
+                session_calendar: Sequence[SessionWindow] | None = None,
+                market_events: Sequence[MarketEvent] | None = None,
+                event_feed_as_of_utc: int | None = None,
+                event_market_tags: Sequence[str] = (),
+                event_timestamp_utc: int | None = None,
+                event_risk_config: EventRiskConfig | None = None) -> PipelineSnapshot:
+        data = self._validate_input(symbol, series)
+        regimes: dict[str, AdaptiveSnapshot] = {}
+        structures: dict[str, StructureSnapshot] = {}
+        scenarios: dict[str, ScenarioSnapshot] = {}
+        warnings: list[str] = []
+        for tf in REQUIRED_TIMEFRAMES:
+            regimes[tf] = self.adaptive_engine.analyze(data[tf])
+            structures[tf] = self.structure_engine.analyze(data[tf])
+            scenarios[tf] = self.scenario_engine.analyze(structures[tf], regimes[tf])
+        mtf: MultiTimeframeSnapshot = self.mtf_engine.analyze(data)
+        fused: FusionSnapshot = self.fusion_engine.analyze(scenarios, mtf)
+
+        entry_result: EntryAssessment | None = None
+        if entry_context is not None:
+            entry_result = assess_entry(entry_context)
+            if entry_result.decision not in {"ENTRY_CONTEXT_CONFIRMED"}:
+                warnings.append("Entry assessment is not confirmed; do not treat the fused scenario as an entry instruction.")
+
+        risk_result: PortfolioRiskSnapshot | None = None
+        if portfolio_context is not None:
+            required = {"equity", "day_start_equity", "week_start_equity", "positions", "candidate_symbol", "candidate_risk_cash"}
+            missing = sorted(required - set(portfolio_context))
+            if missing:
+                raise ValueError("Missing portfolio_context fields: " + ", ".join(missing))
+            risk_result = self.portfolio_engine.assess(
+                equity=float(portfolio_context["equity"]),
+                day_start_equity=float(portfolio_context["day_start_equity"]),
+                week_start_equity=float(portfolio_context["week_start_equity"]),
+                positions=portfolio_context["positions"],
+                candidate_symbol=str(portfolio_context["candidate_symbol"]),
+                candidate_risk_cash=float(portfolio_context["candidate_risk_cash"]),
+                correlations=portfolio_context.get("correlations"))
+            if not risk_result.approved:
+                warnings.append("Portfolio risk veto is active: " + " ".join(risk_result.vetoes))
+
+        existing_positions = len(portfolio_context.get("positions", [])) if portfolio_context else 0
+        total_risk_cash = float(portfolio_context.get("candidate_risk_cash", 0.0)) if portfolio_context else 0.0
+        advanced = build_advanced_intelligence(symbol=symbol.strip().upper(), bars_by_tf=data,
+            structures=structures, regimes=regimes, scenarios=scenarios, mtf=mtf, fused=fused,
+            session_calendar=session_calendar,
+            market_events=market_events,
+            event_feed_as_of_utc=event_feed_as_of_utc,
+            event_market_tags=event_market_tags,
+            event_timestamp_utc=event_timestamp_utc,
+            event_risk_config=event_risk_config,
+            styles=strategy_styles, maximum_selected=maximum_selected_strategies,
+            requested_legs=requested_entry_legs, existing_positions=existing_positions,
+            total_risk_cash=total_risk_cash,
+            max_open_positions=self.portfolio_engine.cfg.max_open_positions,
+            allocation_allowed=(risk_result is None or risk_result.approved))
+        if not advanced["event_risk"]["trading_allowed"]:
+            warnings.append(
+                "Event-risk gate is closed: " + advanced["event_risk"]["status"]
+                + ". Candidate selection remains research-only."
+            )
+        warnings.extend(mtf.warnings)
+        warnings.extend(fused.warnings)
+        warnings.append("Pipeline output is analysis only. No broker orders or position changes are sent.")
+        # A fused scenario is never promoted to an order. Risk/entry checks are independent gates.
+        status = fused.decision
+        if entry_result is not None and entry_result.decision != "ENTRY_CONTEXT_CONFIRMED":
+            status = "WAIT_ENTRY_CONFIRMATION"
+        if risk_result is not None and not risk_result.approved:
+            status = "VETO_PORTFOLIO_RISK"
+        return PipelineSnapshot(
+            symbol=symbol.strip().upper(), status=status,
+            timeframe_regimes={tf: regimes[tf].to_dict() for tf in REQUIRED_TIMEFRAMES},
+            timeframe_structure={tf: structures[tf].to_dict() for tf in REQUIRED_TIMEFRAMES},
+            timeframe_scenarios={tf: scenarios[tf].to_dict() for tf in REQUIRED_TIMEFRAMES},
+            mtf_context=mtf.to_dict(), fused_scenarios=fused.to_dict(),
+            entry_assessment=entry_result.to_dict() if entry_result else None,
+            portfolio_risk=risk_result.to_dict() if risk_result else None,
+            warnings=tuple(dict.fromkeys(warnings)), advanced_intelligence=advanced)
+

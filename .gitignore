@@ -1,0 +1,39 @@
+# Python temporary files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Databases and temporary logs
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# Backups and old audit archives
+backups/
+sqlite_audit_backup/
+GAZAR_COLLECTIVE_SOURCE_AUDIT/
+*.zip
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Backup and previous source versions
+*.bak
+*.before_*
+*.before_sqlite_fix
