@@ -49,6 +49,14 @@ def test_event_scope_matches_symbol_or_caller_market_tags():
     assert related.status == "BLOCKED_EVENT_WINDOW"
 
 
+def test_currency_market_scope_matches_currencies_in_broker_symbol():
+    usd_event = event(
+        category="ECONOMIC", tags=("USD",), symbols=(),
+    )
+    assert assess((usd_event,), symbol="XAUUSDm").status == "BLOCKED_EVENT_WINDOW"
+    assert assess((usd_event,), symbol="EURGBP").status == "CLEAR"
+
+
 def test_high_impact_event_without_scope_is_treated_as_global():
     result = assess((event(symbols=(), tags=()),), symbol="BTCUSD")
     assert result.status == "BLOCKED_EVENT_WINDOW"
@@ -57,9 +65,41 @@ def test_high_impact_event_without_scope_is_treated_as_global():
 def test_geopolitical_and_disaster_alerts_block_only_while_active():
     alert = event(category="GEOPOLITICAL", timestamp=9_000, expires=10_500)
     active = assess((alert,), now=10_000)
-    expired = assess((alert,), now=11_000, feed=10_990)
+    expired = assess((alert,), now=13_000, feed=12_990)
     assert active.status == "BLOCKED_EVENT_WINDOW"
     assert expired.status == "CLEAR"
+
+
+def test_unscheduled_post_event_protection_window_is_configurable():
+    alert = event(
+        category="GEOPOLITICAL", timestamp=9_000, expires=10_000,
+    )
+    protected = assess(
+        (alert,), now=10_500, feed=10_490,
+        config=EventRiskConfig(unscheduled_post_seconds=600),
+    )
+    clear = assess(
+        (alert,), now=10_500, feed=10_490,
+        config=EventRiskConfig(unscheduled_post_seconds=300),
+    )
+    assert protected.status == "BLOCKED_EVENT_WINDOW"
+    assert clear.status == "CLEAR"
+
+
+def test_unscheduled_pre_event_protection_window_is_configurable():
+    alert = event(
+        category="GEOPOLITICAL", timestamp=10_500, expires=10_600,
+    )
+    protected = assess(
+        (alert,), now=10_000, feed=9_990,
+        config=EventRiskConfig(unscheduled_pre_seconds=600),
+    )
+    clear = assess(
+        (alert,), now=10_000, feed=9_990,
+        config=EventRiskConfig(unscheduled_pre_seconds=300),
+    )
+    assert protected.status == "BLOCKED_EVENT_WINDOW"
+    assert clear.status == "CLEAR"
 
 
 def test_unscheduled_high_impact_alert_without_expiry_fails_closed():
@@ -88,6 +128,78 @@ def test_stale_or_future_event_feed_fails_closed():
     assert stale.status == "STALE_FEED"
     assert future.status == "FEED_FROM_FUTURE"
     assert not stale.trading_allowed and not future.trading_allowed
+
+
+def test_event_type_uncertainty_and_affected_markets_are_reported():
+    release = MarketEvent(
+        "fed-rate-decision", "ECONOMIC", "HIGH", 10_000,
+        ("XAUUSD",), ("GOLD",), None,
+        "CENTRAL_BANK_DECISION", 0.65,
+    )
+    result = assess((release,))
+    assert result.matched_event_types == ("CENTRAL_BANK_DECISION",)
+    assert result.matched_event_details[0]["uncertainty_score"] == 0.65
+    assert result.matched_event_details[0]["affected_markets"] == {
+        "symbols": ("XAUUSD",),
+        "tags": ("GOLD",),
+        "global": False,
+    }
+
+
+def test_incomplete_provider_coverage_is_reported_without_fake_active_event():
+    result = assess_event_risk(
+        symbol="XAUUSD", timestamp_utc=10_000, events=(),
+        feed_as_of_utc=9_990, feed_status="DEGRADED",
+    )
+    assert result.status == "DEGRADED"
+    assert result.provider_status == "DEGRADED"
+    assert result.trading_allowed is True
+    assert result.coverage_complete is False
+    assert result.active_event_window is False
+    assert result.coverage_gap_reasons
+
+
+def test_active_event_window_still_blocks_when_coverage_is_incomplete():
+    result = assess_event_risk(
+        symbol="XAUUSD", timestamp_utc=10_000, events=(event(),),
+        feed_as_of_utc=9_990, feed_status="DEGRADED",
+    )
+    assert result.status == "BLOCKED_EVENT_WINDOW"
+    assert result.trading_allowed is False
+    assert result.active_event_window is True
+    assert result.coverage_complete is False
+
+
+def test_provider_provenance_is_preserved_in_matched_event_details():
+    sourced = MarketEvent(
+        "report", "GEOPOLITICAL", "HIGH", 10_000,
+        expires_at_utc=10_600, event_type="GEOPOLITICAL_ESCALATION",
+        uncertainty_score=0.9, source="GDELT_UNVERIFIED_MEDIA_REPORT",
+        source_url="https://example.test/report", source_reliability=0.35,
+        verification_status="UNVERIFIED_MEDIA_REPORT_NOT_CONFIRMED_FACT",
+        summary="Unverified conflict report",
+    )
+    result = assess((sourced,))
+    details = result.matched_event_details[0]
+    assert details["source"] == "GDELT_UNVERIFIED_MEDIA_REPORT"
+    assert details["source_reliability"] == 0.35
+    assert details["verification_status"] == "UNVERIFIED_MEDIA_REPORT_NOT_CONFIRMED_FACT"
+    assert details["summary"] == "Unverified conflict report"
+
+
+def test_event_type_category_mismatch_and_invalid_uncertainty_are_rejected():
+    wrong_category = MarketEvent(
+        "war", "ECONOMIC", "HIGH", 10_000,
+        event_type="WAR",
+    )
+    with pytest.raises(ValueError, match="does not match"):
+        assess((wrong_category,))
+    invalid_uncertainty = MarketEvent(
+        "cpi", "ECONOMIC", "HIGH", 10_000,
+        uncertainty_score=1.1,
+    )
+    with pytest.raises(ValueError, match="uncertainty_score"):
+        assess((invalid_uncertainty,))
 
 
 @pytest.mark.parametrize("impact", ["BAD", "UNKNOWN"])

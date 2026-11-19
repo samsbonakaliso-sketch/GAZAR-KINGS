@@ -1,6 +1,7 @@
 import math
 import pytest
 from dataclasses import replace
+from types import SimpleNamespace
 from gazar.mt5_data import Candle, DataQuality, REQUIRED_TIMEFRAMES, TIMEFRAME_SECONDS
 from gazar.monitoring import AutonomousMonitor, MonitorJournal
 
@@ -52,6 +53,57 @@ def test_monitor_reprocesses_revised_closed_candle_with_same_timestamp(tmp_path)
 
     assert first.processed and revised.processed
     assert revised.fingerprint != first.fingerprint
+
+
+def test_monitor_reports_suspension_and_revalidation_transition(tmp_path):
+    monitor = AutonomousMonitor(MonitorJournal(tmp_path / "journal.db"))
+    series = make_series()
+
+    def snapshot(validation_status):
+        coordination = {
+            "strategy_assessments": [{
+                "strategy_id": "S01",
+                "eligible": False,
+                "validation_status": validation_status,
+                "validation_reasons": ("Out-of-sample loss limit breached.",),
+            }],
+            "strategy_conflicts": [],
+            "confidence": {"overall": 0.2},
+            "strategy_weights": {},
+        }
+        analysis = {
+            "status": "WAIT",
+            "fused_scenarios": {"best_direction": "BUY"},
+            "advanced_intelligence": {"strategy_coordination": coordination},
+        }
+        return SimpleNamespace(
+            status="WAIT",
+            fused_scenarios={"best_direction": "BUY"},
+            warnings=(),
+            to_dict=lambda: analysis,
+        )
+
+    monitor.process(
+        symbol="XAUUSD",
+        series=series,
+        now=20_000_000_000,
+        analysis_snapshot=snapshot("VALIDATED"),
+    )
+    old = series["M5"][-1]
+    revised_close = old.close + 0.03
+    series["M5"][-1] = replace(
+        old, close=revised_close, high=max(old.high, revised_close),
+    )
+    cycle = monitor.process(
+        symbol="XAUUSD",
+        series=series,
+        now=20_000_000_000,
+        analysis_snapshot=snapshot("SUSPENDED"),
+    )
+
+    event_types = {event.event_type for event in cycle.events}
+    assert "STRATEGY_SUSPENDED" in event_types
+    assert "REVALIDATION_REQUIRED" in event_types
 
 
 def test_monitor_rejects_missing_timeframe(tmp_path):

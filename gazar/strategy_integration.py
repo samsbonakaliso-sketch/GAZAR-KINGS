@@ -12,6 +12,16 @@ from .strategy_detectors import detect_strategy_evidence
 from .session_engine import SessionWindow, evaluate_session_context
 from .event_intelligence import EventRiskConfig, MarketEvent, assess_event_risk
 
+EVENT_DEPENDENT_STRATEGIES = frozenset()
+from .strategy_coordination import (
+    StrategyCoordinationConfig,
+    StrategyTradeOutcome,
+    StrategyValidationConfig,
+    adaptive_research_weights,
+    coordinate_strategy_intelligence,
+    evaluate_strategy_validation,
+)
+
 @dataclass(frozen=True)
 class AllocationProposal:
     requested_legs: int
@@ -482,6 +492,7 @@ def build_advanced_intelligence(*, symbol: str, bars_by_tf: Mapping[str, Sequenc
                                 session_timestamp_utc: int | None = None,
                                 market_events: Sequence[MarketEvent] | None = None,
                                 event_feed_as_of_utc: int | None = None,
+                                event_feed_status: str | None = None,
                                 event_market_tags: Sequence[str] = (),
                                 event_timestamp_utc: int | None = None,
                                 event_risk_config: EventRiskConfig | None = None,
@@ -489,7 +500,16 @@ def build_advanced_intelligence(*, symbol: str, bars_by_tf: Mapping[str, Sequenc
                                 maximum_selected: int = 5, requested_legs: int = 1,
                                 existing_positions: int = 0, total_risk_cash: float = 0.0,
                                 max_open_positions: int = 5,
-                                allocation_allowed: bool = True) -> dict:
+                                allocation_allowed: bool = True,
+                                allocation_block_reason: str = "BLOCKED_PORTFOLIO_RISK",
+                                strategy_trade_outcomes: Sequence[StrategyTradeOutcome] = (),
+                                strategy_validation_config: StrategyValidationConfig | None = None,
+                                strategy_coordination_config: StrategyCoordinationConfig | None = None,
+                                previous_strategy_weights: Mapping[str, float] | None = None,
+                                recent_regime_phases: Sequence[str] = (),
+                                entry_assessment: Mapping[str, Any] | None = None,
+                                portfolio_risk_approved: bool = False,
+                                trade_plan_approved: bool = False) -> dict:
     """Build explainable, closed-bar intelligence from existing pipeline snapshots."""
     candle_engine = CandlestickEngine()
     candle_views = {}
@@ -538,6 +558,7 @@ def build_advanced_intelligence(*, symbol: str, bars_by_tf: Mapping[str, Sequenc
         symbol=symbol, timestamp_utc=event_time, events=market_events,
         feed_as_of_utc=event_feed_as_of_utc, market_tags=event_market_tags,
         config=event_risk_config,
+        feed_status=event_feed_status,
     )
     timeframe_evidence = {}
     for tf in bars_by_tf:
@@ -656,6 +677,13 @@ def build_advanced_intelligence(*, symbol: str, bars_by_tf: Mapping[str, Sequenc
             evidence=evidence, available_timeframes=tuple(bars_by_tf),
             timeframe_evidence=timeframe_evidence, maximum_selected=maximum_selected)
         selections[style] = selection.to_dict()
+    if not event_snapshot.coverage_complete and EVENT_DEPENDENT_STRATEGIES:
+        for payload in selections.values():
+            for key in ("candidates", "selected"):
+                payload[key] = [
+                    item for item in payload.get(key, ())
+                    if item.get("strategy_id") not in EVENT_DEPENDENT_STRATEGIES
+                ]
     allocation = propose_shared_risk_allocation(
         total_risk_cash=total_risk_cash,
         requested_legs=requested_legs,
@@ -666,9 +694,9 @@ def build_advanced_intelligence(*, symbol: str, bars_by_tf: Mapping[str, Sequenc
     if not allocation_allowed:
         allocation["approved_legs"] = 0
         allocation["risk_per_leg_cash"] = 0.0
-        allocation["status"] = "BLOCKED_PORTFOLIO_RISK"
+        allocation["status"] = allocation_block_reason
         allocation["cautions"] = tuple(allocation["cautions"]) + (
-            "Portfolio risk engine vetoed this candidate; no allocation is approved.",
+            f"Allocation gate {allocation_block_reason} blocked this candidate; no allocation is approved.",
         )
     if not event_snapshot.trading_allowed:
         allocation["approved_legs"] = 0
@@ -679,10 +707,46 @@ def build_advanced_intelligence(*, symbol: str, bars_by_tf: Mapping[str, Sequenc
         allocation["cautions"] = tuple(allocation["cautions"]) + (
             "Event-risk gate is not clear; no candidate allocation is approved.",
         )
+    validation = evaluate_strategy_validation(
+        strategy_trade_outcomes, config=strategy_validation_config,
+    )
+    weights = adaptive_research_weights(
+        validation, previous_weights=previous_strategy_weights,
+        config=strategy_validation_config,
+    )
+    coordination = coordinate_strategy_intelligence(
+        symbol=symbol,
+        selections=selections,
+        adaptive_regime=_dict(regimes.get("H1", next(iter(regimes.values())))),
+        recent_phases=recent_regime_phases,
+        mtf=mtf_d,
+        timeframe_evidence=timeframe_evidence,
+        event_risk=event_snapshot.to_dict(),
+        strategy_validation=validation,
+        weights=weights,
+        entry_assessment=entry_assessment,
+        risk_approved=portfolio_risk_approved,
+        trade_plan_approved=trade_plan_approved,
+        config=strategy_coordination_config,
+    )
+    if not coordination["allocation_eligibility"] and allocation["approved_legs"] > 0:
+        allocation["approved_legs"] = 0
+        allocation["risk_per_leg_cash"] = 0.0
+        allocation["status"] = (
+            "BLOCKED_STRATEGY_VALIDATION"
+            if not any(item["eligible"] for item in coordination["strategy_assessments"])
+            else "BLOCKED_STAGE8_COORDINATION"
+        )
+        allocation["cautions"] = tuple(allocation["cautions"]) + tuple(
+            coordination["reasons"]
+        )
     return {
         "candlestick_patterns": candle_views,
         "strategy_detector_results": detector_views,
         "strategy_selections": selections,
+        "strategy_coordination": coordination,
+        "strategy_validation": validation,
+        "strategy_weights": weights,
         "strategy_filters": {"S14": breakout_filter},
         "evidence_map": evidence,
         "timeframe_evidence_map": timeframe_evidence,
@@ -691,6 +755,13 @@ def build_advanced_intelligence(*, symbol: str, bars_by_tf: Mapping[str, Sequenc
         "event_risk_gate": {
             "allowed": event_snapshot.trading_allowed,
             "status": event_snapshot.status,
+            "coverage_complete": event_snapshot.coverage_complete,
+            "coverage_gap_reasons": tuple(event_snapshot.coverage_gap_reasons),
+            "active_event_window": event_snapshot.active_event_window,
+            "restricted_strategy_ids": (
+                tuple(EVENT_DEPENDENT_STRATEGIES)
+                if not event_snapshot.coverage_complete else ()
+            ),
             "vetoes": () if event_snapshot.trading_allowed else (
                 f"EVENT_RISK_{event_snapshot.status}",
             ),

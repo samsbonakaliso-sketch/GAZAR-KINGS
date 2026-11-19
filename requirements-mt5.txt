@@ -1,0 +1,2 @@
+# Optional Windows-only MetaTrader 5 Python integration.
+MetaTrader5==5.0.6231

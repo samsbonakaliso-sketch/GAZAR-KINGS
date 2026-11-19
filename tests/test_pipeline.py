@@ -2,10 +2,12 @@ import math
 import pytest
 from gazar.market_engine import Bar
 from gazar.pipeline import GazarAnalysisPipeline
-from gazar.entry_management import EntryContext
+from gazar.entry_management import EntryContext, PositionSnapshot
 from gazar.portfolio_risk import OpenPosition
 from gazar.session_engine import SessionWindow
 from gazar.event_intelligence import MarketEvent
+from gazar.trade_validation import TradePlan
+from gazar.strategy_coordination import StrategyCoordinationConfig
 
 
 def make_bars(n=100, drift=0.12, start=100.0, step=300):
@@ -79,7 +81,7 @@ def test_pipeline_requires_a_risk_budget_even_with_a_fresh_clear_event_feed():
     assert result.advanced_intelligence["allocation_proposal"]["status"] == "BLOCKED_NO_RISK_BUDGET"
 
 
-def test_pipeline_splits_candidate_budget_across_requested_legs():
+def test_pipeline_blocks_candidate_budget_without_independent_strategy_validation():
     bars = valid_series()
     timestamp = bars["M5"][-1].time + 300
     result = GazarAnalysisPipeline().analyze(
@@ -92,9 +94,53 @@ def test_pipeline_splits_candidate_budget_across_requested_legs():
         },
     )
     allocation = result.advanced_intelligence["allocation_proposal"]
-    assert allocation["approved_legs"] == 3
+    assert allocation["approved_legs"] == 0
+    assert allocation["status"] == "BLOCKED_STRATEGY_VALIDATION"
     assert allocation["total_risk_cash"] == 90
-    assert allocation["risk_per_leg_cash"] == 30
+    assert allocation["risk_per_leg_cash"] == 0
+    assert result.advanced_intelligence["strategy_coordination"]["final_decision"] == "WAIT"
+
+
+def test_pipeline_keeps_portfolio_risk_status_separate_from_entry_gate():
+    result = GazarAnalysisPipeline().analyze(
+        symbol="XAUUSD",
+        series=valid_series(),
+        entry_context=EntryContext(
+            direction="BUY",
+            current_price=101,
+            zone_low=100.8,
+            zone_high=101.2,
+            atr=1,
+        ),
+        portfolio_context={
+            "equity": 10000,
+            "day_start_equity": 10000,
+            "week_start_equity": 10000,
+            "positions": [],
+            "candidate_symbol": "XAUUSD",
+            "candidate_risk_cash": 25,
+        },
+    )
+
+    coordination = result.advanced_intelligence["strategy_coordination"]
+    assert coordination["risk_status"] == "APPROVED"
+    assert any("Entry validation is not confirmed." == reason
+               for reason in coordination["reasons"])
+
+
+def test_pipeline_supplies_configured_recent_closed_regime_phases():
+    result = GazarAnalysisPipeline().analyze(
+        symbol="XAUUSD",
+        series=valid_series(),
+        strategy_coordination_config=StrategyCoordinationConfig(
+            minimum_regime_persistence_bars=3,
+        ),
+    )
+
+    recent = result.advanced_intelligence["strategy_coordination"]["market_regime"][
+        "recent_phases"
+    ]
+    assert len(recent) == 3
 
 
 def test_pipeline_rejects_missing_timeframe():
@@ -135,3 +181,55 @@ def test_pipeline_vetoes_portfolio_risk():
         portfolio_context={'equity':10000,'day_start_equity':10000,'week_start_equity':10000,
             'positions':[],'candidate_symbol':'XAUUSD','candidate_risk_cash':500})
     assert result.status == 'VETO_PORTFOLIO_RISK'
+
+
+def test_pipeline_connects_trade_validation_and_read_only_position_management():
+    result = GazarAnalysisPipeline().analyze(
+        symbol="XAUUSD",
+        series=valid_series(),
+        entry_context=EntryContext(
+            direction="BUY", current_price=101, zone_low=100.8, zone_high=101.2,
+            atr=1, sweep_confirmed=True, reclaim_confirmed=True,
+            structure_confirmed=True, displacement_confirmed=True,
+        ),
+        trade_plan=TradePlan(
+            direction="BUY", entry=101, stop_loss=100, take_profit=103,
+            equity=10000, risk_percent=1, tick_size=0.01,
+            tick_value_per_lot=1,
+        ),
+        position_context=PositionSnapshot(
+            direction="BUY", entry=100, initial_stop=99, current_price=102,
+            atr=0.5, highest_since_entry=102, lowest_since_entry=100,
+        ),
+    )
+
+    assert result.trade_validation["approved"] is True
+    assert result.position_management["action"] in {"UPDATE_STOP_PLAN", "HOLD_AND_MONITOR"}
+    assert result.advanced_intelligence["allocation_proposal"]["approved_legs"] == 0
+
+
+def test_pipeline_blocks_allocation_for_invalid_trade_plan():
+    bars = valid_series()
+    timestamp = bars["M5"][-1].time + 300
+    result = GazarAnalysisPipeline().analyze(
+        symbol="XAUUSD",
+        series=bars,
+        market_events=(),
+        event_feed_as_of_utc=timestamp,
+        event_timestamp_utc=timestamp,
+        trade_plan=TradePlan(
+            direction="BUY", entry=101, stop_loss=102, take_profit=103,
+            equity=10000, risk_percent=1, tick_size=0.01,
+            tick_value_per_lot=1,
+        ),
+        portfolio_context={
+            "equity": 10000, "day_start_equity": 10000,
+            "week_start_equity": 10000, "positions": [],
+            "candidate_symbol": "XAUUSD", "candidate_risk_cash": 50,
+        },
+    )
+
+    assert result.status == "VETO_TRADE_PLAN"
+    assert result.trade_validation["approved"] is False
+    assert result.advanced_intelligence["allocation_proposal"]["status"] == "BLOCKED_TRADE_PLAN"
+    assert result.advanced_intelligence["allocation_proposal"]["approved_legs"] == 0

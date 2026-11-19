@@ -23,6 +23,52 @@ class ExecutionGuardTests(unittest.TestCase):
     def test_prepare_passes_but_dry_run_only(self):
         r=self.prepare(); self.assertTrue(r.approved); self.assertTrue(r.dry_run_only)
         self.assertEqual(r.status,"PREPARED_DRY_RUN"); self.assertAlmostEqual(r.estimated_margin,120)
+
+    def test_analysis_gate_requires_entry_trade_and_risk_approvals(self):
+        decision = ExecutionGuard.assess_analysis_gates({
+            "status": "FUSED_SCENARIO_RANKED",
+            "entry_assessment": {"decision": "ENTRY_CONTEXT_CONFIRMED"},
+            "trade_validation": {"approved": True},
+            "portfolio_risk": {"approved": True},
+            "advanced_intelligence": {
+                "event_risk_gate": {"allowed": True},
+                "allocation_proposal": {"approved_legs": 1},
+                "strategy_selections": {
+                    "SWING": {"selected": [{"strategy_id": "S01"}]},
+                },
+                "strategy_coordination": {"trade_eligibility": True},
+            },
+        })
+        self.assertEqual(decision["status"], "READY_FOR_DRY_RUN_VALIDATION")
+        self.assertTrue(decision["dry_run_only"])
+        self.assertFalse(decision["request_prepared"])
+        self.assertFalse(decision["live_execution_enabled"])
+        self.assertEqual(decision["orders_sent"], 0)
+
+    def test_analysis_gate_fails_closed_when_required_decisions_are_missing(self):
+        decision = ExecutionGuard.assess_analysis_gates({})
+        self.assertEqual(decision["status"], "BLOCKED")
+        self.assertIn("ENTRY_CONTEXT_NOT_CONFIRMED", decision["blockers"])
+        self.assertIn("EVENT_RISK_GATE_CLOSED", decision["blockers"])
+        self.assertIn("NO_VALIDATED_STRATEGY_SELECTED", decision["blockers"])
+        self.assertFalse(decision["request_prepared"])
+
+    def test_analysis_gate_requires_stage8_coordinator_approval(self):
+        decision = ExecutionGuard.assess_analysis_gates({
+            "status": "FUSED_SCENARIO_RANKED",
+            "entry_assessment": {"decision": "ENTRY_CONTEXT_CONFIRMED"},
+            "trade_validation": {"approved": True},
+            "portfolio_risk": {"approved": True},
+            "advanced_intelligence": {
+                "event_risk_gate": {"allowed": True},
+                "allocation_proposal": {"approved_legs": 1},
+                "strategy_selections": {
+                    "SWING": {"selected": [{"strategy_id": "S01"}]},
+                },
+            },
+        })
+        assert decision["status"] == "BLOCKED"
+        assert "STAGE8_COORDINATION_UNAVAILABLE" in decision["blockers"]
     def test_duplicate_request_blocked(self):
         self.assertTrue(self.prepare().approved)
         self.assertEqual(self.prepare().status,"DUPLICATE_BLOCKED")

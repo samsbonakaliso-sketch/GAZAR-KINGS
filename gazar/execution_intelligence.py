@@ -5,7 +5,7 @@ proposed request against supplied broker metadata and a quote snapshot.
 """
 from dataclasses import dataclass, asdict
 from math import isfinite, floor
-from typing import Optional
+from typing import Mapping, Optional
 
 
 @dataclass(frozen=True)
@@ -67,7 +67,8 @@ def _finite_positive(value):
 
 
 def assess_execution(req: ExecutionRequest, spec: BrokerSymbolSpec,
-                     quote: QuoteSnapshot, now: float) -> ExecutionAssessment:
+                     quote: QuoteSnapshot, now: float,
+                     analysis: Mapping | None = None) -> ExecutionAssessment:
     veto, reasons = [], []
     side, order_type, fill = req.direction.upper(), req.order_type.upper(), req.filling_mode.upper()
     if req.symbol != spec.symbol:
@@ -93,6 +94,25 @@ def assess_execution(req: ExecutionRequest, spec: BrokerSymbolSpec,
     if veto:
         return ExecutionAssessment(False, True, req.symbol, side, 0.0, 0.0, 0.0,
                                    tuple(reasons), tuple(veto))
+
+    if order_type == "STOP":
+        if analysis is None:
+            veto.append("Pending STOP validation requires approved analysis and risk gates.")
+        else:
+            from .execution_guard import ExecutionGuard
+            gates = ExecutionGuard.assess_analysis_gates(analysis)
+            if gates["status"] != "READY_FOR_DRY_RUN_VALIDATION":
+                veto.append(
+                    "Pending STOP validation is blocked by analysis gates: "
+                    + ", ".join(gates["blockers"])
+                )
+        if side == "BUY" and req.requested_price <= quote.ask:
+            veto.append("BUY STOP entry must be above the current ask.")
+        if side == "SELL" and req.requested_price >= quote.bid:
+            veto.append("SELL STOP entry must be below the current bid.")
+        if veto:
+            return ExecutionAssessment(False, True, req.symbol, side, 0.0,
+                                       0.0, 0.0, tuple(reasons), tuple(veto))
 
     spread = (quote.ask - quote.bid) / spec.point
     if quote.ask < quote.bid:
@@ -122,16 +142,28 @@ def assess_execution(req: ExecutionRequest, spec: BrokerSymbolSpec,
             veto.append(f"{label} is not aligned to broker tick size.")
 
     ref = quote.ask if side == "BUY" else quote.bid
-    geometry = (req.stop_loss < ref < req.take_profit) if side == "BUY" else (req.take_profit < ref < req.stop_loss)
+    execution_entry = req.requested_price if order_type == "STOP" else ref
+    geometry = (
+        req.stop_loss < execution_entry < req.take_profit
+        if side == "BUY"
+        else req.take_profit < execution_entry < req.stop_loss
+    )
     if not geometry:
-        veto.append("Stop-loss/take-profit geometry is invalid relative to executable quote.")
+        veto.append("Stop-loss/take-profit geometry is invalid relative to the planned entry.")
     min_stop = spec.stops_level_points * spec.point
-    if abs(ref - req.stop_loss) < min_stop or abs(req.take_profit - ref) < min_stop:
+    if order_type == "STOP":
+        if (abs(execution_entry - req.stop_loss) < min_stop
+                or abs(req.take_profit - execution_entry) < min_stop):
+            veto.append("Stop-loss or take-profit violates broker minimum stop distance.")
+        if abs(execution_entry - ref) < min_stop:
+            veto.append("Pending STOP entry violates broker minimum distance from market.")
+    elif abs(ref - req.stop_loss) < min_stop or abs(req.take_profit - ref) < min_stop:
         veto.append("Stop-loss or take-profit violates broker minimum stop distance.")
     if req.max_slippage_points is not None:
         if not isfinite(req.max_slippage_points) or req.max_slippage_points < 0:
             veto.append("Maximum slippage must be finite and non-negative.")
-        elif abs(req.requested_price - ref) / spec.point > req.max_slippage_points:
+        elif (order_type != "STOP"
+              and abs(req.requested_price - ref) / spec.point > req.max_slippage_points):
             veto.append("Requested price exceeds configured slippage tolerance versus current quote.")
     if not veto:
         reasons.extend(("Broker symbol constraints passed.",
@@ -140,7 +172,93 @@ def assess_execution(req: ExecutionRequest, spec: BrokerSymbolSpec,
                         "Price tick alignment and protective-level checks passed.",
                         "Assessment is dry-run only; no broker request was sent."))
     return ExecutionAssessment(not veto, True, req.symbol, side, normalized,
-                                ref, round(spread, 2), tuple(reasons), tuple(veto))
+                                execution_entry, round(spread, 2), tuple(reasons), tuple(veto))
+
+
+@dataclass
+class FillAssessment:
+    approved: bool
+    phase: str
+    fill_price: float
+    signed_slippage_points: float
+    adverse_slippage_points: float
+    volume: float
+    reasons: tuple[str, ...]
+    vetoes: tuple[str, ...]
+
+    def to_dict(self):
+        return asdict(self)
+
+
+def _validate_fill(req: ExecutionRequest, spec: BrokerSymbolSpec,
+                   fill_price: float, volume: float, phase: str) -> FillAssessment:
+    vetoes: list[str] = []
+    reasons: list[str] = []
+    if not _finite_positive(fill_price):
+        vetoes.append("Fill price must be finite and positive.")
+    if not _finite_positive(volume):
+        vetoes.append("Filled volume must be finite and positive.")
+    if not _finite_positive(spec.point):
+        vetoes.append("Broker point size must be finite and positive.")
+    if vetoes:
+        return FillAssessment(False, phase, 0.0, 0.0, 0.0, 0.0,
+                              tuple(reasons), tuple(vetoes))
+
+    side = req.direction.upper()
+    requested = req.requested_price
+    triggered = (
+        fill_price >= requested if side == "BUY" else fill_price <= requested
+    )
+    if not triggered:
+        vetoes.append("Fill price does not trigger the pending STOP.")
+    else:
+        reasons.append("Fill price triggers the pending STOP.")
+    geometry = (
+        req.stop_loss < fill_price < req.take_profit
+        if side == "BUY"
+        else req.take_profit < fill_price < req.stop_loss
+    )
+    if not geometry:
+        vetoes.append("Fill price is outside protective stop-loss and take-profit levels.")
+    else:
+        reasons.append("Fill price is inside protective levels.")
+    signed = (
+        (fill_price - requested) / spec.point
+        if side == "BUY"
+        else (requested - fill_price) / spec.point
+    )
+    adverse = max(0.0, signed)
+    if req.max_slippage_points is not None:
+        if (not isfinite(req.max_slippage_points)
+                or req.max_slippage_points < 0):
+            vetoes.append("Maximum slippage must be finite and non-negative.")
+        elif adverse > req.max_slippage_points + 1e-9:
+            vetoes.append("Adverse slippage exceeds the configured limit.")
+        else:
+            reasons.append("Adverse slippage is within the configured limit.")
+    if volume > req.volume + 1e-9:
+        vetoes.append("Filled volume exceeds the approved volume.")
+    if not vetoes:
+        reasons.append(f"{phase} validation passed using broker-reported values.")
+    return FillAssessment(
+        not vetoes, phase, round(fill_price, 12), round(signed, 6),
+        round(adverse, 6), round(volume, 8), tuple(reasons), tuple(vetoes),
+    )
+
+
+def assess_pending_activation(req: ExecutionRequest, spec: BrokerSymbolSpec,
+                              activation_price: float,
+                              activation_volume: float | None = None) -> FillAssessment:
+    return _validate_fill(
+        req, spec, activation_price,
+        req.volume if activation_volume is None else activation_volume,
+        "PENDING_ACTIVATION",
+    )
+
+
+def assess_broker_fill(req: ExecutionRequest, spec: BrokerSymbolSpec,
+                       fill_price: float, filled_volume: float) -> FillAssessment:
+    return _validate_fill(req, spec, fill_price, filled_volume, "BROKER_FILL")
 
 
 @dataclass
@@ -159,6 +277,27 @@ def simulate_execution(assessment: ExecutionAssessment, req: ExecutionRequest,
         return ExecutionSimulation(False, 0.0, 0.0, None, "Rejected: execution assessment failed.")
     if not _finite_positive(simulated_fill_price):
         return ExecutionSimulation(False, 0.0, 0.0, None, "Rejected: simulated fill must be finite and positive.")
+    if req.order_type.upper() == "STOP":
+        triggered = (
+            simulated_fill_price >= req.requested_price
+            if req.direction.upper() == "BUY"
+            else simulated_fill_price <= req.requested_price
+        )
+        protective_geometry = (
+            req.stop_loss < simulated_fill_price < req.take_profit
+            if req.direction.upper() == "BUY"
+            else req.take_profit < simulated_fill_price < req.stop_loss
+        )
+        if not triggered:
+            return ExecutionSimulation(
+                False, simulated_fill_price, 0.0, None,
+                "Rejected: simulated price has not triggered the pending STOP.",
+            )
+        if not protective_geometry:
+            return ExecutionSimulation(
+                False, simulated_fill_price, 0.0, None,
+                "Rejected: simulated STOP fill is outside protective price levels.",
+            )
     slip = abs(simulated_fill_price - req.requested_price) / spec.point
     if req.max_slippage_points is not None and slip > req.max_slippage_points:
         return ExecutionSimulation(False, simulated_fill_price, round(slip, 2), None,

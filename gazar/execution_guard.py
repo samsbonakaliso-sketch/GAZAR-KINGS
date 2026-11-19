@@ -10,7 +10,7 @@ import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from typing import Optional
+from typing import Mapping, Optional
 @contextmanager
 def _database_connection(path):
     db = sqlite3.connect(str(path), timeout=10)
@@ -82,11 +82,73 @@ class ExecutionGuard:
                 payload TEXT NOT NULL
             )""")
 
+    @staticmethod
+    def assess_analysis_gates(analysis: Mapping) -> dict:
+        """Summarize whether analysis has enough independent approvals for dry-run validation.
+
+        This does not prepare a request, write the ledger, or contact a broker.
+        """
+        if not isinstance(analysis, Mapping):
+            raise TypeError("analysis must be a mapping")
+        blockers: list[str] = []
+        if analysis.get("status") != "FUSED_SCENARIO_RANKED":
+            blockers.append("ANALYSIS_NOT_ACTIONABLE")
+        entry = analysis.get("entry_assessment")
+        if not isinstance(entry, Mapping) or entry.get("decision") != "ENTRY_CONTEXT_CONFIRMED":
+            blockers.append("ENTRY_CONTEXT_NOT_CONFIRMED")
+        trade = analysis.get("trade_validation")
+        if not isinstance(trade, Mapping) or trade.get("approved") is not True:
+            blockers.append("TRADE_PLAN_NOT_VALIDATED")
+        portfolio = analysis.get("portfolio_risk")
+        if not isinstance(portfolio, Mapping) or portfolio.get("approved") is not True:
+            blockers.append("PORTFOLIO_RISK_NOT_APPROVED")
+        advanced = analysis.get("advanced_intelligence")
+        if not isinstance(advanced, Mapping):
+            blockers.append("ADVANCED_INTELLIGENCE_UNAVAILABLE")
+            blockers.append("EVENT_RISK_GATE_CLOSED")
+            blockers.append("RISK_ALLOCATION_NOT_APPROVED")
+            blockers.append("NO_VALIDATED_STRATEGY_SELECTED")
+        else:
+            event_gate = advanced.get("event_risk_gate")
+            if not isinstance(event_gate, Mapping) or event_gate.get("allowed") is not True:
+                blockers.append("EVENT_RISK_GATE_CLOSED")
+            allocation = advanced.get("allocation_proposal")
+            approved_legs = (
+                allocation.get("approved_legs")
+                if isinstance(allocation, Mapping) else None
+            )
+            if (isinstance(approved_legs, bool)
+                    or not isinstance(approved_legs, int) or approved_legs < 1):
+                blockers.append("RISK_ALLOCATION_NOT_APPROVED")
+            selections = advanced.get("strategy_selections")
+            if (not isinstance(selections, Mapping)
+                    or not any(
+                        isinstance(selection, Mapping)
+                        and isinstance(selection.get("selected"), (list, tuple))
+                        and bool(selection["selected"])
+                        for selection in selections.values()
+                    )):
+                blockers.append("NO_VALIDATED_STRATEGY_SELECTED")
+            coordination = advanced.get("strategy_coordination")
+            if not isinstance(coordination, Mapping):
+                blockers.append("STAGE8_COORDINATION_UNAVAILABLE")
+            elif coordination.get("trade_eligibility") is not True:
+                blockers.append("STAGE8_TRADE_ELIGIBILITY_NOT_APPROVED")
+        return {
+            "status": "READY_FOR_DRY_RUN_VALIDATION" if not blockers else "BLOCKED",
+            "dry_run_only": True,
+            "request_prepared": False,
+            "live_execution_enabled": False,
+            "orders_sent": 0,
+            "blockers": tuple(blockers),
+        }
+
 
     def prepare(self, request_id: str, req: ExecutionRequest,
                 spec: BrokerSymbolSpec, quote: QuoteSnapshot,
                 account: AccountSnapshot, now: float,
-                estimated_margin_per_lot: float) -> GuardedExecution:
+                estimated_margin_per_lot: float,
+                analysis: Mapping | None = None) -> GuardedExecution:
         vetoes, reasons = [], []
         if not isinstance(request_id, str) or not request_id.strip():
             vetoes.append("A non-empty unique request_id is required.")
@@ -116,7 +178,7 @@ class ExecutionGuard:
                                     tuple(reasons), tuple(vetoes), None)
 
         # Assess quote, broker constraints, price geometry, volume and slippage.
-        assessment = assess_execution(req, spec, quote, now)
+        assessment = assess_execution(req, spec, quote, now, analysis=analysis)
         if not assessment.approved:
             return GuardedExecution(False, True, request_id, "VETOED", 0.0,
                                     account.free_margin, tuple(reasons), assessment.vetoes, assessment)

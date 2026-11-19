@@ -15,11 +15,20 @@ from .structure_engine import MarketStructureEngine, StructureSnapshot
 from .scenario_engine import ScenarioIntelligenceEngine, ScenarioSnapshot
 from .mtf_engine import MultiTimeframeEngine, MultiTimeframeSnapshot
 from .fusion_engine import MultiTimeframeFusionEngine, FusionSnapshot
-from .entry_management import EntryContext, EntryAssessment, assess_entry
+from .entry_management import (
+    EntryContext, EntryAssessment, ManagementAssessment, ManagementConfig,
+    PositionSnapshot, assess_entry, manage_position,
+)
 from .portfolio_risk import PortfolioRiskEngine, PortfolioRiskSnapshot, OpenPosition
 from .strategy_integration import build_advanced_intelligence
 from .session_engine import SessionWindow
 from .event_intelligence import EventRiskConfig, MarketEvent
+from .trade_validation import TradePlan, TradeValidation, validate_trade_plan
+from .strategy_coordination import (
+    StrategyCoordinationConfig,
+    StrategyTradeOutcome,
+    StrategyValidationConfig,
+)
 
 REQUIRED_TIMEFRAMES = ("D1", "H4", "H1", "M15", "M5")
 
@@ -36,6 +45,8 @@ class PipelineSnapshot:
     portfolio_risk: dict | None
     warnings: tuple[str, ...]
     advanced_intelligence: dict | None = None
+    trade_validation: dict | None = None
+    position_management: dict | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -72,6 +83,9 @@ class GazarAnalysisPipeline:
 
     def analyze(self, *, symbol: str, series: Mapping[str, Iterable[Bar]],
                 entry_context: EntryContext | None = None,
+                trade_plan: TradePlan | None = None,
+                position_context: PositionSnapshot | None = None,
+                management_config: ManagementConfig | None = None,
                 portfolio_context: Mapping[str, Any] | None = None,
                 strategy_styles: tuple[str, ...] = ("SCALP", "SWING"),
                 maximum_selected_strategies: int = 5,
@@ -79,9 +93,14 @@ class GazarAnalysisPipeline:
                 session_calendar: Sequence[SessionWindow] | None = None,
                 market_events: Sequence[MarketEvent] | None = None,
                 event_feed_as_of_utc: int | None = None,
+                event_feed_status: str | None = None,
                 event_market_tags: Sequence[str] = (),
                 event_timestamp_utc: int | None = None,
-                event_risk_config: EventRiskConfig | None = None) -> PipelineSnapshot:
+                event_risk_config: EventRiskConfig | None = None,
+                strategy_trade_outcomes: Sequence[StrategyTradeOutcome] = (),
+                strategy_validation_config: StrategyValidationConfig | None = None,
+                strategy_coordination_config: StrategyCoordinationConfig | None = None,
+                previous_strategy_weights: Mapping[str, float] | None = None) -> PipelineSnapshot:
         data = self._validate_input(symbol, series)
         regimes: dict[str, AdaptiveSnapshot] = {}
         structures: dict[str, StructureSnapshot] = {}
@@ -99,6 +118,31 @@ class GazarAnalysisPipeline:
             entry_result = assess_entry(entry_context)
             if entry_result.decision not in {"ENTRY_CONTEXT_CONFIRMED"}:
                 warnings.append("Entry assessment is not confirmed; do not treat the fused scenario as an entry instruction.")
+
+        trade_result: TradeValidation | None = None
+        if trade_plan is not None:
+            trade_result = validate_trade_plan(trade_plan)
+            if not trade_result.approved:
+                warnings.append(
+                    "Trade-plan validation veto is active: "
+                    + " ".join(trade_result.vetoes)
+                )
+            if (entry_context is not None
+                    and entry_context.direction.upper() != trade_plan.direction.upper()):
+                trade_result = TradeValidation(
+                    False, trade_result.direction, trade_result.reward_risk,
+                    trade_result.risk_cash, trade_result.stop_distance,
+                    trade_result.target_distance, 0.0, trade_result.reasons,
+                    (*trade_result.vetoes,
+                     "Trade-plan direction does not match the entry assessment."),
+                )
+                warnings.append(
+                    "Trade-plan validation veto is active: direction does not match entry assessment."
+                )
+
+        position_result: ManagementAssessment | None = None
+        if position_context is not None:
+            position_result = manage_position(position_context, management_config)
 
         risk_result: PortfolioRiskSnapshot | None = None
         if portfolio_context is not None:
@@ -119,11 +163,38 @@ class GazarAnalysisPipeline:
 
         existing_positions = len(portfolio_context.get("positions", [])) if portfolio_context else 0
         total_risk_cash = float(portfolio_context.get("candidate_risk_cash", 0.0)) if portfolio_context else 0.0
+        coordination_config = (
+            strategy_coordination_config or StrategyCoordinationConfig()
+        )
+        minimum_regime_bars = self.adaptive_engine.cfg.minimum_bars
+        available_phase_count = max(
+            0, len(data["H1"]) - minimum_regime_bars + 1,
+        )
+        phase_count = min(
+            coordination_config.minimum_regime_persistence_bars,
+            available_phase_count,
+        )
+        recent_regime_phases = []
+        for offset in range(phase_count - 1, -1, -1):
+            end = len(data["H1"]) - offset
+            recent_regime_phases.append(
+                regimes["H1"].phase if end == len(data["H1"])
+                else self.adaptive_engine.analyze(data["H1"][:end]).phase
+            )
+        allocation_allowed = risk_result is None or risk_result.approved
+        allocation_block_reason = "BLOCKED_PORTFOLIO_RISK"
+        if entry_result is not None and entry_result.decision != "ENTRY_CONTEXT_CONFIRMED":
+            allocation_allowed = False
+            allocation_block_reason = "BLOCKED_ENTRY_VALIDATION"
+        if trade_result is not None and not trade_result.approved:
+            allocation_allowed = False
+            allocation_block_reason = "BLOCKED_TRADE_PLAN"
         advanced = build_advanced_intelligence(symbol=symbol.strip().upper(), bars_by_tf=data,
             structures=structures, regimes=regimes, scenarios=scenarios, mtf=mtf, fused=fused,
             session_calendar=session_calendar,
             market_events=market_events,
             event_feed_as_of_utc=event_feed_as_of_utc,
+            event_feed_status=event_feed_status,
             event_market_tags=event_market_tags,
             event_timestamp_utc=event_timestamp_utc,
             event_risk_config=event_risk_config,
@@ -131,7 +202,16 @@ class GazarAnalysisPipeline:
             requested_legs=requested_entry_legs, existing_positions=existing_positions,
             total_risk_cash=total_risk_cash,
             max_open_positions=self.portfolio_engine.cfg.max_open_positions,
-            allocation_allowed=(risk_result is None or risk_result.approved))
+            allocation_allowed=allocation_allowed,
+            allocation_block_reason=allocation_block_reason,
+            strategy_trade_outcomes=strategy_trade_outcomes,
+            strategy_validation_config=strategy_validation_config,
+            strategy_coordination_config=coordination_config,
+            previous_strategy_weights=previous_strategy_weights,
+            recent_regime_phases=recent_regime_phases,
+            entry_assessment=entry_result.to_dict() if entry_result else None,
+            portfolio_risk_approved=bool(risk_result and risk_result.approved),
+            trade_plan_approved=bool(trade_result and trade_result.approved))
         if not advanced["event_risk"]["trading_allowed"]:
             warnings.append(
                 "Event-risk gate is closed: " + advanced["event_risk"]["status"]
@@ -146,6 +226,8 @@ class GazarAnalysisPipeline:
             status = "WAIT_ENTRY_CONFIRMATION"
         if risk_result is not None and not risk_result.approved:
             status = "VETO_PORTFOLIO_RISK"
+        elif trade_result is not None and not trade_result.approved:
+            status = "VETO_TRADE_PLAN"
         return PipelineSnapshot(
             symbol=symbol.strip().upper(), status=status,
             timeframe_regimes={tf: regimes[tf].to_dict() for tf in REQUIRED_TIMEFRAMES},
@@ -154,5 +236,6 @@ class GazarAnalysisPipeline:
             mtf_context=mtf.to_dict(), fused_scenarios=fused.to_dict(),
             entry_assessment=entry_result.to_dict() if entry_result else None,
             portfolio_risk=risk_result.to_dict() if risk_result else None,
-            warnings=tuple(dict.fromkeys(warnings)), advanced_intelligence=advanced)
-
+            warnings=tuple(dict.fromkeys(warnings)), advanced_intelligence=advanced,
+            trade_validation=trade_result.to_dict() if trade_result else None,
+            position_management=position_result.to_dict() if position_result else None)

@@ -37,3 +37,19 @@ Thumbs.db
 *.bak
 *.before_*
 *.before_sqlite_fix
+
+# GAZAR KINGS local runtime data - never upload
+data/*
+!data/gazar_kings_dashboard.png
+
+# Local development state
+.kilo/
+.venv/
+*.egg-info/
+
+# Local credentials and account information
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
