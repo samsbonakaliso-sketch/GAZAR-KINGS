@@ -49,3 +49,19 @@ The Free plan currently includes 100,000 Worker requests per day and 10 ms CPU t
 Cloudflare Workers supports Web Crypto Ed25519 signing. The code signs the exact Exness GET path, uses a fresh millisecond timestamp, sends the required empty GET idempotency header, and uses the SHA-256 hash of an empty body. It discovers and caches the account Access Point, and refuses redirects or non-Exness HTTPS hosts.
 
 No credential values are committed. Do not add a POST route or widen the API scope without a separate security review and explicit approval.
+
+## Automated deployment with GitHub Actions
+
+The repository now includes `.github/workflows/deploy-cloudflare-worker.yml`. It deploys the existing root `wrangler.toml` configuration when bridge code/configuration changes are pushed to `main`, or when manually dispatched from the Actions tab.
+
+One-time GitHub setup:
+
+1. In Cloudflare, create an API token restricted to the intended account with **Workers Scripts: Edit** permission. Do not use a Global API Key.
+2. In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret**.
+3. Add `CLOUDFLARE_API_TOKEN` with that restricted token.
+4. Add `CLOUDFLARE_ACCOUNT_ID` with the Cloudflare account ID.
+5. Open **Actions → Deploy GAZAR KING Exness Read-Only Bridge → Run workflow** to deploy on demand. Future pushes to `bridge/**` or `wrangler.toml` deploy automatically.
+
+The workflow checks the bridge files and read-only route markers before deployment. It does not create, expose, or configure broker credentials. Configure `OWNER_TOKEN`, `EXN_API_KEY`, `EXN_PRIVATE_KEY`, `EXN_ACCOUNT_ID`, and `EXN_DISCOVERY_BASE_URL` separately as Cloudflare Worker secrets. Keep these values out of GitHub source and Actions logs.
+
+The existing GitHub Pages deployment workflow remains separate and unchanged.
