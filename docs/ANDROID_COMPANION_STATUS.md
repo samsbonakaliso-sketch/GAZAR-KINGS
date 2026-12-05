@@ -12,7 +12,7 @@
 The independent bridge does not require the Lenovo laptop, Windows Python, MetaTrader 5 terminal, or the old native chart-export bridge. The Worker performs Exness request signing server-side and exposes only:
 
 - `GET /api/health` — public, non-sensitive bridge health and safety mode.
-- `GET /api/account` — owner-token protected account configuration lookup.
+- `GET /api/account` — owner-token protected account configuration and current trading-state snapshot lookup (balance, equity, used margin, open orders, and open positions where the account permits the snapshot).
 
 No POST/PATCH/DELETE route, order placement, position management, arming, or live execution route is implemented.
 
@@ -40,7 +40,7 @@ Do not paste Exness credentials into GitHub, ChatGPT, or the Android page. If th
 
 ## Historical snapshot
 
-`mobile-app/status.json` remains a historical read-only snapshot dated **2026-11-18**. It is not refreshed by the independent bridge and must not be represented as current broker evidence. The new account panel displays a separate fresh result only after a successful authenticated API response.
+`mobile-app/status.json` remains a historical read-only snapshot dated **2026-11-18**. It is not refreshed by the independent bridge and must not be represented as current broker evidence. The new account panel displays a separate fresh result only after a successful authenticated API response. It also requests the documented read-only trading snapshot and shows balance, equity, margin, open-order count, and open-position details when that endpoint is available.
 
 The historical snapshot records zero actual demo forward-test days, zero completed actual demo trades, degraded event intelligence, and no authorization to execute.
 
