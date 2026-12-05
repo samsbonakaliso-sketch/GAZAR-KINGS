@@ -1,0 +1,64 @@
+name: Deploy GAZAR KING Exness Read-Only Bridge
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "bridge/**"
+      - "wrangler.toml"
+      - ".github/workflows/deploy-cloudflare-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gazar-king-exness-bridge
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Validate and deploy read-only bridge
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate existing bridge architecture and safety boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f bridge/worker.js
+          test -f wrangler.toml
+          grep -q 'main = "bridge/worker.js"' wrangler.toml
+          grep -q 'name = "gazar-king-exness-bridge"' wrangler.toml
+          grep -q 'url.pathname === "/api/health"' bridge/worker.js
+          grep -q 'url.pathname !== "/api/account"' bridge/worker.js
+          grep -q 'order_placement: false' bridge/worker.js
+          if grep -Eq 'request\.method === "(POST|PUT|PATCH|DELETE)"|method: "(POST|PUT|PATCH|DELETE)"' bridge/worker.js; then
+            echo "Unexpected mutating HTTP method found in the bridge; refusing deployment."
+            exit 1
+          fi
+          echo "Bridge files and read-only route checks passed."
+
+      - name: Check Cloudflare deployment secrets
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in repository Settings > Secrets and variables > Actions, then rerun this workflow."
+            exit 1
+          fi
+          echo "Cloudflare deployment secrets are present."
+
+      - name: Deploy Worker using the existing root Wrangler configuration
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config wrangler.toml
