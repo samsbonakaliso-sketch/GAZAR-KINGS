@@ -2,47 +2,85 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080d18"><meta name="description" content="GAZAR KING secure Android companion dashboard">
+<meta name="theme-color" content="#080d18"><meta name="description" content="GAZAR KING Android companion with recorded readiness evidence">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml">
 <title>GAZAR KING | Mobile Command</title>
 <style>
 :root{color-scheme:dark;--bg:#080d18;--panel:#111c2d;--line:#263b57;--blue:#2494ff;--gold:#e5bd58;--muted:#9baec5;--white:#f4f7fb;--red:#ff6565;--green:#43d6a0}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#173456 0,transparent 48%),var(--bg);color:var(--white);font:15px system-ui,-apple-system,Segoe UI,sans-serif;padding:env(safe-area-inset-top) 14px calc(24px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}
-header{display:flex;align-items:center;gap:12px;padding:20px 2px 16px}.mark{width:48px;height:48px;border:1px solid var(--gold);border-radius:15px;display:grid;place-items:center;color:var(--gold);font-size:24px;font-weight:900;background:#121c2b}h1{font-size:19px;letter-spacing:1.4px;margin:0} .tag{font-size:10px;color:var(--gold);letter-spacing:2px;margin-top:3px}.pill{margin-left:auto;border:1px solid #8c6d2d;color:var(--gold);border-radius:20px;padding:6px 9px;font-size:10px;font-weight:800}
+header{display:flex;align-items:center;gap:12px;padding:20px 2px 16px}.mark{width:48px;height:48px;border:1px solid var(--gold);border-radius:15px;display:grid;place-items:center;color:var(--gold);font-size:24px;font-weight:900;background:#121c2b}h1{font-size:19px;letter-spacing:1.4px;margin:0}.tag{font-size:10px;color:var(--gold);letter-spacing:2px;margin-top:3px}.pill{margin-left:auto;border:1px solid #8c6d2d;color:var(--gold);border-radius:20px;padding:6px 9px;font-size:10px;font-weight:800}
 .hero{padding:20px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(135deg,#132943,#101827 70%);box-shadow:0 14px 35px #0005}.eyebrow{font-size:11px;color:var(--muted);letter-spacing:1.6px;font-weight:700}.hero h2{font-size:25px;margin:7px 0}.hero p{color:#b6c7da;line-height:1.5;margin:0}.status{display:flex;align-items:center;gap:9px;margin-top:16px;font-size:13px;font-weight:800;color:var(--gold)}.dot{width:9px;height:9px;border-radius:50%;background:var(--gold);box-shadow:0 0 12px #e5bd5880}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:13px 0}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;min-width:0}.card .k{font-size:10px;color:var(--muted);letter-spacing:1.2px;font-weight:800}.card .v{font-size:17px;font-weight:800;margin-top:8px}.card .s{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.4}.blocked{color:var(--red)!important}.ready{color:var(--green)!important}
-section{margin-top:16px}h3{font-size:13px;letter-spacing:1.2px;color:var(--gold);margin:0 0 10px}.row{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #26364b;font-size:13px}.row:last-child{border:0}.row span:first-child{color:#c2cede}.row b{text-align:right;font-size:12px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}button{border:1px solid var(--line);border-radius:13px;padding:13px 12px;background:#14243a;color:var(--white);font-weight:800;font-size:12px}button.primary{background:var(--blue);border-color:var(--blue);color:#06101e}button.danger{border-color:#743a43;color:#ff8b8b;background:#291720}button:active{transform:scale(.985)}.note{font-size:11px;color:var(--muted);line-height:1.55;margin-top:13px}.lock{padding:13px;border:1px solid #743a43;background:#291720;border-radius:14px;color:#ffaaaa;font-size:12px;line-height:1.5;margin-top:14px}footer{text-align:center;color:#70849d;font-size:10px;margin:22px 0 8px;letter-spacing:1px}
+section{margin-top:16px}h3{font-size:13px;letter-spacing:1.2px;color:var(--gold);margin:0 0 10px}.row{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #26364b;font-size:13px}.row:last-child{border:0}.row span:first-child{color:#c2cede}.row b{text-align:right;font-size:12px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}button{border:1px solid var(--line);border-radius:13px;padding:13px 12px;background:#14243a;color:var(--white);font-weight:800;font-size:12px}button.primary{background:var(--blue);border-color:var(--blue);color:#06101e}button.danger{border-color:#743a43;color:#ff8b8b;background:#291720}button:disabled{opacity:.55}button:active{transform:scale(.985)}.note{font-size:11px;color:var(--muted);line-height:1.55;margin-top:13px}.lock{padding:13px;border:1px solid #743a43;background:#291720;border-radius:14px;color:#ffaaaa;font-size:12px;line-height:1.5;margin-top:14px}.warning{padding:12px;border:1px solid #8c6d2d;background:#2b2518;border-radius:13px;color:#f1d48d;font-size:12px;line-height:1.5;margin-top:12px}footer{text-align:center;color:#70849d;font-size:10px;margin:22px 0 8px;letter-spacing:1px}
 @media(min-width:600px){body{padding-inline:22px}.hero{padding:26px}.card{padding:18px}}
 </style></head>
 <body>
 <header><div class="mark">G</div><div><h1>GAZAR KING</h1><div class="tag">ADAPT. ENDURE. CONQUER.</div></div><div class="pill">ANDROID COMPANION</div></header>
 <main>
-<div class="hero"><div class="eyebrow">MOBILE COMMAND CENTRE</div><h2>Stay in control.</h2><p>Your mobile companion is available. The trading engine remains on the Windows project and is not connected to this phone.</p><div class="status"><i class="dot"></i><span id="overall">OFFLINE COMPANION · SAFE MODE</span></div></div>
+<div class="hero"><div class="eyebrow">MOBILE COMMAND CENTRE</div><h2>Stay in control.</h2><p>This companion now loads the project's recorded readiness snapshot. It is not connected to the Windows trading engine or broker.</p><div class="status"><i class="dot"></i><span id="overall">LOADING RECORDED STATUS…</span></div></div>
+<div class="warning" id="snapshotWarning">Historical evidence only. No live quotes, account balances or trading signals are provided.</div>
 <div class="grid">
-<div class="card"><div class="k">BROKER CONNECTION</div><div class="v blocked">NOT CONNECTED</div><div class="s">No MT5 terminal link from Android</div></div>
-<div class="card"><div class="k">EXECUTION</div><div class="v blocked">LOCKED</div><div class="s">No orders can be sent by this app</div></div>
-<div class="card"><div class="k">MARKET DATA</div><div class="v">NOT RECEIVED</div><div class="s">No live quotes or candles displayed</div></div>
-<div class="card"><div class="k">EVENT INTELLIGENCE</div><div class="v">NOT CONNECTED</div><div class="s">No calendar feed is being queried</div></div>
+<div class="card"><div class="k">LAST RECORDED BROKER</div><div class="v" id="broker">—</div><div class="s" id="brokerSub">Loading evidence…</div></div>
+<div class="card"><div class="k">PROJECT READINESS</div><div class="v blocked" id="readiness">—</div><div class="s">Recorded readiness decision</div></div>
+<div class="card"><div class="k">LAST ANALYSIS</div><div class="v" id="analysis">—</div><div class="s" id="analysisSub">Historical read-only assessment</div></div>
+<div class="card"><div class="k">FORWARD TEST</div><div class="v blocked" id="forward">—</div><div class="s">Verified days · completed actual demo trades</div></div>
 </div>
-<section class="card"><h3>SYSTEM SAFETY</h3>
-<div class="row"><span>Emergency lockout</span><b class="ready" id="lockState">ENGAGED</b></div>
-<div class="row"><span>Live trading</span><b class="blocked">DISABLED</b></div>
-<div class="row"><span>Demo order authorization</span><b class="blocked">NOT AUTHORIZED</b></div>
-<div class="row"><span>Strategy certification</span><b class="blocked">NOT READY</b></div>
-<div class="row"><span>Data source</span><b>NO BACKEND</b></div>
+<section class="card"><h3>RECORDED BROKER EVIDENCE</h3>
+<div class="row"><span>Account type</span><b id="accountMode">—</b></div>
+<div class="row"><span>Broker server</span><b id="server">—</b></div>
+<div class="row"><span>Symbol</span><b id="symbol">—</b></div>
+<div class="row"><span>Last verification</span><b id="verified">—</b></div>
+<div class="row"><span>Orders sent in recorded cycle</span><b class="ready" id="orders">—</b></div>
 </section>
-<div class="lock" id="lockNote">Safety lock is engaged. This phone companion is a user interface only; it does not connect to EXNESS, read private repository data, or execute trades.</div>
-<div class="actions"><button class="primary" id="install" hidden>INSTALL ON ANDROID</button><button id="refresh">REFRESH STATUS</button><button class="danger" id="lockBtn">ENGAGE LOCKOUT</button><button id="help">CONNECTION LIMITS</button></div>
-<section class="card" id="helpPanel" hidden><h3>WHAT WORKS ON THIS PHONE?</h3><div class="row"><span>Mobile dashboard shell</span><b class="ready">AVAILABLE</b></div><div class="row"><span>Offline app loading</span><b class="ready">AVAILABLE AFTER FIRST LOAD</b></div><div class="row"><span>Live MT5 integration</span><b class="blocked">NEEDS SECURE BACKEND</b></div><div class="row"><span>Autonomous execution</span><b class="blocked">NOT AVAILABLE</b></div><p class="note">The original project uses Windows Python, Tkinter and the MetaTrader 5 desktop terminal. Android cannot run that desktop interface or access its local terminal. A separate authenticated backend and secure API are required before this companion can display real account data.</p></section>
-<p class="note">This is a mobile companion interface, not a port of the trading engine. It deliberately shows no invented prices, signals, account balances or provider statuses. Keep all trading disabled until the original project is repaired and independently verified.</p>
+<section class="card"><h3>EVENT INTELLIGENCE</h3>
+<div class="row"><span>Recorded provider status</span><b class="blocked" id="events">—</b></div>
+<div class="row"><span>Trading Economics</span><b id="te">—</b></div>
+<div class="row"><span>GDELT</span><b id="gdelt">—</b></div>
+</section>
+<section class="card"><h3>OPEN READINESS BLOCKERS</h3><div id="blockers" class="note">Loading recorded blockers…</div></section>
+<section class="card"><h3>SAFETY BOUNDARY</h3>
+<div class="row"><span>Mobile emergency lock</span><b class="ready" id="lockState">ENGAGED</b></div>
+<div class="row"><span>Live trading</span><b class="blocked">DISABLED</b></div>
+<div class="row"><span>Mobile order authorization</span><b class="blocked">NOT AVAILABLE</b></div>
+<div class="row"><span>Current broker connection</span><b class="blocked">NOT CONNECTED</b></div>
+</section>
+<div class="lock" id="lockNote">Mobile lock is engaged locally on this device. It does not control the separate Windows application or broker account.</div>
+<div class="actions"><button id="refresh" class="primary">REFRESH RECORDED STATUS</button><button class="danger" id="lockBtn">ENGAGE MOBILE LOCK</button><button id="help">HOW TO CONNECT THE ENGINE</button><button id="install" hidden>INSTALL ON ANDROID</button></div>
+<section class="card" id="helpPanel" hidden><h3>WHAT IS REQUIRED FOR LIVE MOBILE STATUS?</h3>
+<div class="row"><span>Stable Windows host running GAZAR</span><b class="blocked">REQUIRED</b></div>
+<div class="row"><span>Authenticated encrypted API</span><b class="blocked">NOT BUILT</b></div>
+<div class="row"><span>Read-only broker adapter</span><b class="blocked">NOT CONNECTED</b></div>
+<div class="row"><span>Mobile trading controls</span><b class="blocked">NOT ENABLED</b></div>
+<p class="note">The desktop project uses Windows Python, Tkinter and the MetaTrader 5 terminal. GitHub Pages can host this phone interface but cannot run that Windows process. A separate authenticated backend must be deployed on a stable host before live status can be displayed. The mobile app will remain read-only.</p></section>
+<p class="note" id="sourceNote">Source evidence and its date will be shown here.</p>
 </main>
-<footer>GAZAR KING · MOBILE SAFE MODE · VERSION 0.1</footer>
+<footer>GAZAR KING · MOBILE COMPANION · SAFE MODE</footer>
 <script>
-let deferred=null;const install=document.getElementById('install');
+let deferred=null;const install=document.getElementById('install');let snapshot=null;
+const $=id=>document.getElementById(id);
+function localLock(){try{return localStorage.getItem('gazar.mobile.lock')!=='false'}catch(e){return true}}
+function setLock(locked){try{localStorage.setItem('gazar.mobile.lock',String(locked))}catch(e){}$('lockState').textContent=locked?'ENGAGED':'LOCAL UI ONLY';$('lockNote').textContent=locked?'Mobile lock is engaged locally on this device. It does not control the separate Windows application or broker account.':'Mobile lock display is locally cleared. This does not authorize or enable any trading.'}
+function render(s){
+snapshot=s;$('overall').textContent='RECORDED STATUS · '+s.readiness.replaceAll('_',' ');
+$('broker').textContent=s.broker.provider;$('brokerSub').textContent='Last verified '+s.broker.last_verified_date+' · '+s.broker.connection_now.replaceAll('_',' ');
+$('readiness').textContent=s.readiness.replaceAll('_',' ');$('analysis').textContent=s.last_analysis.decision.replaceAll('_',' ');$('analysisSub').textContent=s.last_analysis.closed_candles_per_timeframe+' closed candles on '+s.last_analysis.timeframes.join('/');
+$('forward').textContent=s.forward_testing.verified_days+' days · '+s.forward_testing.completed_actual_demo_trades+' trades';
+$('accountMode').textContent=s.broker.account_mode;$('server').textContent=s.broker.server;$('symbol').textContent=s.broker.symbol;$('verified').textContent=s.broker.last_verified_date;$('orders').textContent=String(s.orders_sent);
+$('events').textContent=s.event_intelligence.status;$('te').textContent=s.event_intelligence.trading_economics;$('gdelt').textContent=s.event_intelligence.gdelt;
+$('blockers').innerHTML='';s.blockers.forEach(item=>{const p=document.createElement('p');p.textContent='• '+item;$('blockers').appendChild(p)});
+$('sourceNote').textContent='Source: '+s.source_documents.join(' · ')+'. Evidence date: '+s.source_assessment_date+'. '+s.notice;
+$('snapshotWarning').textContent='HISTORICAL SNAPSHOT — '+s.source_assessment_date+'. This is not live market or broker data. Refresh retrieves the latest file published with the app.';
+setLock(localLock())
+}
+async function refreshStatus(){
+const b=$('refresh');b.disabled=true;b.textContent='REFRESHING…';
+try{const r=await fetch('./status.json?refresh='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const s=await r.json();if(s.schema_version!==1||s.evidence_type!=='HISTORICAL_READ_ONLY_SNAPSHOT'||!Array.isArray(s.blockers))throw new Error('Status file validation failed');render(s)}
+catch(e){$('overall').textContent='STATUS FILE UNAVAILABLE';$('snapshotWarning').textContent='Could not refresh the recorded snapshot. Previously displayed evidence, if any, may be cached. No live data is available.'}
+finally{b.disabled=false;b.textContent='REFRESH RECORDED STATUS'}
+}
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;install.hidden=false});
 install.addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;install.hidden=true});
-document.getElementById('refresh').addEventListener('click',()=>{document.getElementById('overall').textContent='OFFLINE COMPANION · SAFE MODE';document.getElementById('lockNote').textContent='Status refreshed. No backend or broker connection is configured.'});
-document.getElementById('lockBtn').addEventListener('click',()=>{document.getElementById('lockState').textContent='ENGAGED';document.getElementById('lockNote').textContent='Emergency lockout is engaged in this mobile interface. This does not change the separate Windows project or broker account.';});
-document.getElementById('help').addEventListener('click',()=>{const p=document.getElementById('helpPanel');p.hidden=!p.hidden});
+$('refresh').addEventListener('click',refreshStatus);$('lockBtn').addEventListener('click',()=>setLock(true));$('help').addEventListener('click',()=>{$('helpPanel').hidden=!$('helpPanel').hidden});
+refreshStatus();
 </script></body></html>
