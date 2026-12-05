@@ -35,7 +35,7 @@
     const contentType = response.headers.get("content-type") || "";
     const body = await response.text();
     if (!contentType.toLowerCase().includes("application/json")) {
-      const hint = /<\\s*!doctype|<\\s*html/i.test(body)
+      const hint = /<\s*!doctype|<\s*html/i.test(body)
         ? " The server returned a website HTML page, not the Exness bridge API. Use the deployed `gazar-king-exness-bridge` Worker URL and deploy `bridge/worker.js` from the `bridge` directory."
         : " The server did not identify its response as JSON.";
       throw new Error(label + " returned a non-JSON response (HTTP " + response.status + ")." + hint);
