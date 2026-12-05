@@ -18,6 +18,12 @@
       <div class="row"><span>Trade mode</span><b id="bridgeTradeMode">—</b></div>
       <div class="row"><span>Account status</span><b id="bridgeAccountStatus">—</b></div>
       <div class="row"><span>Execution mode</span><b id="bridgeExecutionMode">—</b></div>
+      <div class="row"><span>Balance</span><b id="bridgeBalance">—</b></div>
+      <div class="row"><span>Equity</span><b id="bridgeEquity">—</b></div>
+      <div class="row"><span>Used margin</span><b id="bridgeUsedMargin">—</b></div>
+      <div class="row"><span>Open orders</span><b id="bridgeOpenOrders">—</b></div>
+      <div class="row"><span>Open positions</span><b id="bridgeOpenPositions">—</b></div>
+      <div id="bridgePositionList" class="note"></div>
       <div class="row"><span>Last checked</span><b id="bridgeCheckedAt">—</b></div>
     </div>
     <p class="note">This proves account connectivity only. It does not provide quotes or authorize orders. Live trading and order placement remain disabled.</p>`;
@@ -69,6 +75,24 @@
       set("bridgeCurrency", a.currency); set("bridgeLeverage", a.leverage);
       set("bridgeTradeMode", a.trade_mode); set("bridgeAccountStatus", a.account_status);
       set("bridgeExecutionMode", a.execution_mode);
+      const snap = data.snapshot || {};
+      set("bridgeBalance", snap.balance == null ? "Unavailable" : String(snap.balance) + " " + (a.currency || ""));
+      set("bridgeEquity", snap.equity == null ? "Unavailable" : String(snap.equity) + " " + (a.currency || ""));
+      set("bridgeUsedMargin", snap.used_margin == null ? "Unavailable" : String(snap.used_margin) + " " + (a.currency || ""));
+      set("bridgeOpenOrders", snap.open_orders == null ? "Unavailable" : snap.open_orders);
+      set("bridgeOpenPositions", snap.open_positions == null ? "Unavailable" : snap.open_positions);
+      const list = $("bridgePositionList");
+      list.textContent = "";
+      (Array.isArray(snap.positions) ? snap.positions : []).forEach(position => {
+        const line = document.createElement("p");
+        line.textContent = [position.instrument, position.direction, "volume " + position.volume, "open " + position.open_price].filter(Boolean).join(" · ");
+        list.appendChild(line);
+      });
+      if (data.snapshot_error) {
+        const note = document.createElement("p");
+        note.textContent = "Snapshot note: " + data.snapshot_error;
+        list.appendChild(note);
+      }
       set("bridgeCheckedAt", data.checked_at ? new Date(data.checked_at).toLocaleString() : "—");
       details.hidden = false;
       set("brokerConnectionState", "CONNECTED · READ-ONLY");
