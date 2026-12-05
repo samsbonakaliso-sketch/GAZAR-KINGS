@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "evidence_type": "HISTORICAL_READ_ONLY_SNAPSHOT",
+  "source_assessment_date": "2026-11-18",
+  "source_documents": [
+    "docs/DEMO_TRADING_READINESS_REPORT.md",
+    "docs/FINAL_PROJECT_STATUS.md"
+  ],
+  "readiness": "NOT_READY_FOR_DEMO_TRADING",
+  "live_trading": "DISABLED",
+  "execution_authorized": false,
+  "orders_sent": 0,
+  "broker": {
+    "provider": "EXNESS",
+    "account_mode": "DEMO",
+    "last_verified_date": "2026-11-18",
+    "terminal_build": 6304,
+    "server": "Exness-MT5Trial10",
+    "currency": "ZAR",
+    "symbol": "XAUUSDm",
+    "connection_now": "NOT_CONNECTED_TO_ANDROID"
+  },
+  "last_analysis": {
+    "decision": "WAIT_FOR_MORE_EVIDENCE",
+    "closed_candles_per_timeframe": 299,
+    "timeframes": [
+      "D1",
+      "H4",
+      "H1",
+      "M15",
+      "M5"
+    ],
+    "captured_as_read_only": true
+  },
+  "event_intelligence": {
+    "status": "DEGRADED",
+    "gdacs": "DATA_RECEIVED_IN_RECORDED_PROBE",
+    "usgs": "DATA_RECEIVED_IN_RECORDED_PROBE",
+    "trading_economics": "API_KEY_MISSING",
+    "gdelt": "NETWORK_ERROR"
+  },
+  "forward_testing": {
+    "verified_days": 0,
+    "completed_actual_demo_trades": 0,
+    "certification": "NOT_READY"
+  },
+  "blockers": [
+    "Economic-calendar and geopolitical event coverage is incomplete.",
+    "No independently validated out-of-sample strategy evidence.",
+    "Broker-specific pending-stop slippage protection is unverified.",
+    "Full MT5 position lifecycle and restart recovery are not verified against the real broker.",
+    "No actual demo forward-test period has been started."
+  ],
+  "notice": "This is historical evidence from 2026-11-18, not a live broker connection or current market assessment. Do not use it to place trades."
+}
