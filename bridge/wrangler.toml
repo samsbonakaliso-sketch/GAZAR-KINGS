@@ -1,0 +1,7 @@
+name = "gazar-king-exness-bridge"
+main = "./worker.js"
+compatibility_date = "2026-12-05"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://samsbonakaliso-sketch.github.io"

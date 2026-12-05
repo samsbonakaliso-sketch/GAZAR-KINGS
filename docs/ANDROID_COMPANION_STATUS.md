@@ -1,43 +1,49 @@
 # GAZAR KING Android Companion — Engineering Status
 
-**Deployment:** GitHub Pages PWA  
-**Current mode:** Read-only historical evidence snapshot  
-**Trading authority:** None — mobile execution is not implemented
+**Mobile UI:** GitHub Pages PWA  
+**Independent broker bridge:** Cloudflare Worker source added under `bridge/`; deployment and Exness credentials still required  
+**Current broker state:** Not connected until the owner deploys the Worker and supplies eligible Exness API credentials  
+**Trading authority:** Read-only only; no order-placement endpoint exists
 
-## What is deployed
+## Android-first architecture
 
-- Responsive Android-friendly command dashboard at the repository's GitHub Pages site.
-- PWA manifest, icon, install support where the browser allows it, and service-worker offline caching.
-- A published `mobile-app/status.json` snapshot sourced from the recorded project reports.
-- Refresh retrieves the latest published snapshot; offline mode may show the last cached copy.
-- A device-local UI lock indicator. It does not operate the Windows application's persistent emergency lockout or change broker state.
-- Deployment workflow validates the snapshot schema and fail-closed safety fields before publishing.
+`Android Chrome / installed PWA → HTTPS Cloudflare Worker → Exness Trader API`
 
-## Evidence freshness
+The independent bridge does not require the Lenovo laptop, Windows Python, MetaTrader 5 terminal, or the old native chart-export bridge. The Worker performs Exness request signing server-side and exposes only:
 
-The current snapshot is based on the readiness reports dated **2026-11-18**. It records:
-- EXNESS DEMO identity was verified in a historical read-only cycle.
-- `XAUUSDm` was resolved and 299 closed candles were accepted for D1/H4/H1/M15/M5.
-- The analysis result was `WAIT_FOR_MORE_EVIDENCE`.
-- Event intelligence was degraded.
-- Zero actual demo forward-test days and zero completed actual demo trades were recorded.
-- Zero orders were sent; execution was not authorized.
+- `GET /api/health` — public, non-sensitive bridge health and safety mode.
+- `GET /api/account` — owner-token protected account configuration lookup.
 
-This is not a live account connection, current market data, or a fresh readiness assessment. Update the snapshot only from a new verified report; never edit it to imply a successful check that did not happen.
+No POST/PATCH/DELETE route, order placement, position management, arming, or live execution route is implemented.
 
-## Why live MT5 data is not available on GitHub Pages
+## Credential handling
 
-GitHub Pages serves static files. It cannot run the Windows Python process, Tkinter desktop application, or MetaTrader 5 terminal. The phone browser cannot directly access the laptop's local terminal through a public static website. No broker credentials, API secrets, or owner passwords belong in this repository or in browser JavaScript.
+- Exness API key ID and Ed25519 private key belong only in Cloudflare Worker Secrets.
+- Account ID and Exness Gateway URL are configured on the Worker, not in the PWA.
+- A separate owner token protects the mobile account endpoint.
+- The mobile UI keeps the owner token in the input/session memory only; it does not persist it in localStorage.
+- CORS is restricted to the GitHub Pages origin.
+- The Worker rejects redirects and Access Point hosts outside HTTPS `*.exness.com`.
+- Use an Exness API key with **Trading → Read-only** scope. Do not create Full access for this bridge.
 
-## Required next stage for live read-only mobile status
+## Deployment status and required owner actions
 
-1. Restore and stabilize the Windows host, or provision a dedicated secured Windows host that can run the existing GAZAR project and MT5 terminal.
-2. Add a separately deployed HTTPS backend that calls only existing read-only assessment and MT5 snapshot components.
-3. Expose narrowly scoped read-only endpoints (for example, health, account identity/status, market snapshot, and event-provider status). Do not expose order placement, arming, first-order approval, or emergency-control endpoints to the public mobile client.
-4. Require owner authentication, short-lived scoped tokens, TLS, origin restrictions, rate limits, audit logging, and secret storage on the host. Never embed broker or API secrets in the PWA.
-5. Test stale data, disconnection, replay, authentication failure, service restart, and fail-closed behavior before connecting the mobile UI.
-6. Independently verify the read-only data against MT5. Keep execution disabled.
+The Worker and PWA source are committed, but a GitHub repository cannot deploy a Cloudflare Worker into an account that has not been connected or authorized. The owner must:
 
-## Trading readiness boundary
+1. Create/sign in to Cloudflare (the free Workers plan is sufficient for this read-only bridge).
+2. Deploy `bridge/worker.js` using `bridge/wrangler.toml`.
+3. Set Worker variables/secrets exactly as described in [the bridge deployment guide](../bridge/README.md).
+4. Confirm Exness Key Management offers Trading Read-only scope for the intended demo account.
+5. Enter the Worker URL and owner token in the Android PWA and test the live account response.
 
-The recorded readiness report says **NOT READY FOR DEMO TRADING**. The outstanding event-coverage, out-of-sample strategy evidence, broker-specific pending-stop slippage, and real-broker lifecycle verification gates remain open. The Android companion must remain read-only. A working mobile dashboard is not evidence that the trading system is ready or profitable.
+Do not paste Exness credentials into GitHub, ChatGPT, or the Android page. If the existing Exness-MT5 demo account is not eligible for Trader API, Exness must confirm the compatible demo account type; the bridge cannot convert an MT5 account into an API account.
+
+## Historical snapshot
+
+`mobile-app/status.json` remains a historical read-only snapshot dated **2026-11-18**. It is not refreshed by the independent bridge and must not be represented as current broker evidence. The new account panel displays a separate fresh result only after a successful authenticated API response.
+
+The historical snapshot records zero actual demo forward-test days, zero completed actual demo trades, degraded event intelligence, and no authorization to execute.
+
+## Safety boundary
+
+A successful API account read proves connectivity and account configuration only. It does not prove strategy profitability, certify a strategy, verify position lifecycle management, or authorize orders. Keep the mobile bridge read-only and all live-money execution disabled.
