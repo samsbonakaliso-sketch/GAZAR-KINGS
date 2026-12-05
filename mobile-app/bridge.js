@@ -41,7 +41,7 @@
     let base;
     try {
       base = new URL(rawUrl);
-      if (base.protocol !== "https:" || !base.hostname.endsWith(".workers.dev") && !base.hostname.endsWith(".workers.dev")) throw new Error();
+      if (base.protocol !== "https:" || !base.hostname.endsWith(".workers.dev")) throw new Error();
       if (base.pathname !== "/" || base.search || base.hash) throw new Error();
     } catch (_) {
       status("Enter the HTTPS workers.dev URL for your deployed bridge.");
