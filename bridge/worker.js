@@ -24,7 +24,7 @@ function corsHeaders(request, env) {
 function b64url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
 function fromHex(value) {
@@ -35,7 +35,7 @@ function fromHex(value) {
 }
 
 function pemBytes(value) {
-  const clean = value.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g, "");
+  const clean = value.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
   const raw = atob(clean);
   return Uint8Array.from(raw, c => c.charCodeAt(0));
 }
