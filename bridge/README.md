@@ -4,7 +4,7 @@ This Worker is a **read-only** server-side bridge between the GitHub Pages Andro
 
 ## Safety boundary
 
-- Only `GET /api/health` and authenticated `GET /api/account` are implemented.
+- Only `GET /api/health` and authenticated `GET /api/account` are implemented. The account endpoint reads account configuration and the documented read-only trading snapshot (balance, equity, used margin, open orders, and open positions where available).
 - There is no order, position mutation, arming, or live-trading endpoint.
 - The API private key and public API key stay in Cloudflare Worker secrets, never in GitHub Pages or browser JavaScript.
 - The phone sends an owner access token to the Worker. The token is not stored in localStorage by the app.
