@@ -39,7 +39,7 @@ jobs:
           assert status["orders_sent"] == 0
           assert status["readiness"] == "NOT_READY_FOR_DEMO_TRADING"
           page = (root / "index.html").read_text(encoding="utf-8")
-          for marker in ("status.json", "NOT_CONNECTED", "NOT AVAILABLE"):
+          for marker in ("status.json", "NOT CONNECTED", "NOT AVAILABLE"):
               if marker not in page:
                   raise SystemExit(f"Mobile page missing expected safety marker: {marker}")
           print("Mobile companion validation passed; trading remains disabled.")
