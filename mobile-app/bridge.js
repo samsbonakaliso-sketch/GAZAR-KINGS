@@ -71,9 +71,11 @@
       set("bridgeExecutionMode", a.execution_mode);
       set("bridgeCheckedAt", data.checked_at ? new Date(data.checked_at).toLocaleString() : "—");
       details.hidden = false;
+      set("brokerConnectionState", "CONNECTED · READ-ONLY");
       status("CONNECTED — EXNESS ACCOUNT VERIFIED · READ-ONLY · NO ORDERS POSSIBLE", true);
       try { sessionStorage.setItem("gazar.bridge.url", base.origin); } catch (_) {}
     } catch (error) {
+      set("brokerConnectionState", "NOT CONNECTED");
       status(error && error.message ? error.message : "Connection failed. Check bridge configuration.");
     } finally {
       button.disabled = false; button.textContent = "CONNECT READ-ONLY";
