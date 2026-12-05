@@ -1,0 +1,82 @@
+(() => {
+  const host = document.getElementById("bridgePanel");
+  if (!host) return;
+  host.innerHTML = `
+    <h3>INDEPENDENT BROKER BRIDGE</h3>
+    <p class="note">Secure server-side Exness API connection. Credentials stay on the bridge server; this phone sends only your owner access token. Read-only mode.</p>
+    <label for="bridgeUrl" class="k">CLOUDFLARE WORKER URL</label>
+    <input id="bridgeUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://your-worker.your-name.workers.dev" style="width:100%;margin:7px 0 12px;padding:13px;border-radius:10px;border:1px solid #263b57;background:#080d18;color:#f4f7fb">
+    <label for="bridgeToken" class="k">OWNER ACCESS TOKEN</label>
+    <input id="bridgeToken" type="password" autocomplete="off" placeholder="Paste your private owner token" style="width:100%;margin:7px 0 12px;padding:13px;border-radius:10px;border:1px solid #263b57;background:#080d18;color:#f4f7fb">
+    <div class="actions"><button class="primary" id="bridgeConnect">CONNECT READ-ONLY</button><button id="bridgeClear">CLEAR SESSION</button></div>
+    <div id="bridgeResult" class="warning" role="status" aria-live="polite">Not connected. No broker request has been made.</div>
+    <div id="bridgeDetails" hidden>
+      <div class="row"><span>Account ID</span><b id="bridgeAccountId">—</b></div>
+      <div class="row"><span>Account type</span><b id="bridgeAccountName">—</b></div>
+      <div class="row"><span>Currency</span><b id="bridgeCurrency">—</b></div>
+      <div class="row"><span>Leverage</span><b id="bridgeLeverage">—</b></div>
+      <div class="row"><span>Trade mode</span><b id="bridgeTradeMode">—</b></div>
+      <div class="row"><span>Account status</span><b id="bridgeAccountStatus">—</b></div>
+      <div class="row"><span>Execution mode</span><b id="bridgeExecutionMode">—</b></div>
+      <div class="row"><span>Last checked</span><b id="bridgeCheckedAt">—</b></div>
+    </div>
+    <p class="note">This proves account connectivity only. It does not provide quotes or authorize orders. Live trading and order placement remain disabled.</p>`;
+  const $ = id => document.getElementById(id);
+  const urlInput = $("bridgeUrl"), tokenInput = $("bridgeToken"), result = $("bridgeResult"), details = $("bridgeDetails");
+  try { urlInput.value = sessionStorage.getItem("gazar.bridge.url") || ""; } catch (_) {}
+  function status(message, good = false) {
+    result.textContent = message;
+    result.style.borderColor = good ? "#247c63" : "#8c6d2d";
+    result.style.color = good ? "#9ce6c7" : "#f1d48d";
+  }
+  function set(id, value) { $(id).textContent = value == null || value === "" ? "Not supplied" : String(value); }
+  $("bridgeClear").addEventListener("click", () => {
+    tokenInput.value = "";
+    details.hidden = true;
+    status("Session cleared. No broker credentials were stored on this device.");
+  });
+  $("bridgeConnect").addEventListener("click", async () => {
+    const rawUrl = urlInput.value.trim().replace(/\/$/, "");
+    const token = tokenInput.value.trim();
+    let base;
+    try {
+      base = new URL(rawUrl);
+      if (base.protocol !== "https:" || !base.hostname.endsWith(".workers.dev") && !base.hostname.endsWith(".workers.dev")) throw new Error();
+      if (base.pathname !== "/" || base.search || base.hash) throw new Error();
+    } catch (_) {
+      status("Enter the HTTPS workers.dev URL for your deployed bridge.");
+      return;
+    }
+    if (token.length < 32) { status("Owner token must be at least 32 characters."); return; }
+    const button = $("bridgeConnect");
+    button.disabled = true; button.textContent = "CONNECTING…"; details.hidden = true;
+    status("Checking the independent bridge and Exness account…");
+    try {
+      const health = await fetch(base.origin + "/api/health", { cache: "no-store" });
+      if (!health.ok) throw new Error("Bridge health check failed (HTTP " + health.status + ").");
+      const h = await health.json();
+      if (h.mode !== "read_only" || h.order_placement !== false) throw new Error("Bridge safety check failed.");
+      const response = await fetch(base.origin + "/api/account", {
+        method: "GET", cache: "no-store", headers: { "Authorization": "Bearer " + token, "Accept": "application/json" }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.connected) {
+        const suffix = data.exness_code ? " (Exness code " + data.exness_code + ")" : "";
+        throw new Error((data.error || "Broker connection failed (HTTP " + response.status + ").") + suffix);
+      }
+      const a = data.account || {};
+      set("bridgeAccountId", a.account_id); set("bridgeAccountName", a.account_name);
+      set("bridgeCurrency", a.currency); set("bridgeLeverage", a.leverage);
+      set("bridgeTradeMode", a.trade_mode); set("bridgeAccountStatus", a.account_status);
+      set("bridgeExecutionMode", a.execution_mode);
+      set("bridgeCheckedAt", data.checked_at ? new Date(data.checked_at).toLocaleString() : "—");
+      details.hidden = false;
+      status("CONNECTED — EXNESS ACCOUNT VERIFIED · READ-ONLY · NO ORDERS POSSIBLE", true);
+      try { sessionStorage.setItem("gazar.bridge.url", base.origin); } catch (_) {}
+    } catch (error) {
+      status(error && error.message ? error.message : "Connection failed. Check bridge configuration.");
+    } finally {
+      button.disabled = false; button.textContent = "CONNECT READ-ONLY";
+    }
+  });
+})();
