@@ -26,11 +26,13 @@ Official references:
 
 ## Deploy on the free Cloudflare Workers plan
 
+The Free plan currently includes 100,000 Worker requests per day and 10 ms CPU time per request. This bridge is request-driven and read-only; it is not a persistent always-on trading bot. See [Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
+
 1. Create/sign in to a Cloudflare account and open **Workers & Pages**.
-2. Create a Worker named `gazar-king-exness-bridge`.
-3. Deploy this repository's `bridge/worker.js` with the settings in `bridge/wrangler.toml`. If using Wrangler from a terminal, run from the repository root:
-   `npx wrangler deploy --config bridge/wrangler.toml`.
-4. In Worker **Settings → Variables and Secrets**, set:
+2. Choose **Create application → GitHub**, authorize GitHub, and select `samsbonakaliso-sketch/GAZAR-KINGS`.
+3. Configure the Worker name as `gazar-king-exness-bridge`, production branch `main`, and root directory `bridge`. Leave the build command empty and use deploy command `npx wrangler deploy`. The root directory contains the Wrangler config and Worker entry point.
+4. Save and deploy. Cloudflare will build and publish the Worker to its `workers.dev` subdomain. See [Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/).
+5. In Worker **Settings → Variables and Secrets**, set:
    - Plaintext variable `ALLOWED_ORIGIN` = `https://samsbonakaliso-sketch.github.io`
    - Secret `OWNER_TOKEN` = a randomly generated value of at least 32 characters. Keep a copy privately; the phone asks for it when connecting.
    - Secret `EXN_API_KEY` = the Exness public API key identifier.
