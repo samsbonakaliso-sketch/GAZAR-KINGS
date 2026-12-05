@@ -1,6 +1,7 @@
 const EMPTY_BODY_HASH = "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU";
 let cachedAccessPoint = null;
 let cachedAccessPointUntil = 0;
+let cachedAccessPointKey = null;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -105,13 +106,15 @@ async function signedGet(host, path, env, key) {
 }
 
 async function resolveAccessPoint(env, key) {
-  if (cachedAccessPoint && Date.now() < cachedAccessPointUntil) return cachedAccessPoint;
   const gateway = validHttpsBase(env.EXN_DISCOVERY_BASE_URL, true);
+  const cacheKey = gateway + ":" + env.EXN_ACCOUNT_ID;
+  if (cachedAccessPoint && cachedAccessPointKey === cacheKey && Date.now() < cachedAccessPointUntil) return cachedAccessPoint;
   const discoveryPath = `/v1/trading/access-point?account_id=${encodeURIComponent(env.EXN_ACCOUNT_ID)}`;
   const discovery = await signedGet(gateway, discoveryPath, env, key);
   if (typeof discovery.access_point !== "string") throw new Error("Exness discovery response did not contain an access point.");
   cachedAccessPoint = validHttpsBase(discovery.access_point, true);
   cachedAccessPointUntil = Date.now() + 6 * 60 * 60 * 1000;
+  cachedAccessPointKey = cacheKey;
   return cachedAccessPoint;
 }
 
@@ -148,7 +151,7 @@ export default {
 
     const required = ["EXN_API_KEY", "EXN_PRIVATE_KEY", "EXN_ACCOUNT_ID", "EXN_DISCOVERY_BASE_URL"];
     for (const name of required) if (!env[name]) return json({ error: `Bridge configuration is missing ${name}.` }, 503, cors);
-    if (!/^[1-9][0-9]{0,19}$/.test(env.EXN_ACCOUNT_ID)) return json({ error: "Configured account ID is invalid." }, 503, cors);
+    if (!/^[1-9][0-9]{0,19}$/.test(env.EXN_ACCOUNT_ID) || BigInt(env.EXN_ACCOUNT_ID) > 18446744073709551615n) return json({ error: "Configured account ID is invalid." }, 503, cors);
 
     try {
       const key = await signingKey(env.EXN_PRIVATE_KEY);
