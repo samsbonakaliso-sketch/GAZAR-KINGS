@@ -13,7 +13,7 @@ def test_exness_worker_is_read_only_and_has_no_mutation_routes():
     assert "crypto.subtle.sign({ name: \"Ed25519\" }" in source
     assert "/api/orders" not in source
     assert "/api/positions" not in source
-    assert "/v1/trading/accounts/\${env.EXN_ACCOUNT_ID}/snapshot" in source
+    assert "/v1/trading/accounts/${env.EXN_ACCOUNT_ID}/snapshot" in source
     assert "open_positions" in source
     assert "used_margin" in source
 
