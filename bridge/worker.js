@@ -159,6 +159,26 @@ export default {
       const accountPath = `/v1/configuration/accounts/${env.EXN_ACCOUNT_ID}/account`;
       const account = await signedGet(host, accountPath, env, key);
       const settings = account.settings && typeof account.settings === "object" ? account.settings : {};
+      let snapshot = null;
+      let snapshotError = null;
+      if ((settings.trade_mode || account.trade_mode) !== "trading_disabled") {
+        try {
+          snapshot = await signedGet(host, `/v1/trading/accounts/${env.EXN_ACCOUNT_ID}/snapshot`, env, key);
+        } catch (error) {
+          snapshotError = error.message || "Current account snapshot is unavailable.";
+        }
+      } else {
+        snapshotError = "Exness reports trading_disabled; current trading snapshot is unavailable.";
+      }
+      const state = snapshot && snapshot.account_state && typeof snapshot.account_state === "object" ? snapshot.account_state : {};
+      const positions = snapshot && Array.isArray(snapshot.positions) ? snapshot.positions.map(item => ({
+        position_id: String(item.position_id || ""),
+        instrument: item.instrument || null,
+        direction: item.direction || null,
+        volume: item.volume || null,
+        open_price: item.open_price || null,
+        state: item.state || null,
+      })) : [];
       return json({
         connected: true,
         mode: "read_only",
@@ -174,6 +194,15 @@ export default {
           account_status: settings.account_status || account.account_status || null,
           execution_mode: settings.execution_mode || account.execution_mode || null,
         },
+        snapshot: snapshot ? {
+          balance: state.balance || null,
+          equity: state.equity || null,
+          used_margin: state.used_margin || null,
+          open_orders: snapshot.orders && Array.isArray(snapshot.orders) ? snapshot.orders.length : 0,
+          open_positions: positions.length,
+          positions,
+        } : null,
+        snapshot_error: snapshotError,
         order_placement: false,
       }, 200, cors);
     } catch (error) {
