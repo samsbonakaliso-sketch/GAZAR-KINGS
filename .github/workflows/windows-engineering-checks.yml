@@ -1,0 +1,53 @@
+name: GAZAR KING Windows engineering checks
+
+on:
+  push:
+    branches: ["main", "engineering/**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Offline tests (no broker access)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install project and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      - name: Verify dependency consistency
+        run: python -m pip check
+
+      - name: Compile application and tests
+        run: python -m compileall -q gazar tests main.py
+
+      - name: Run complete automated test suite
+        run: python -m pytest -q
+
+      - name: Confirm no broker credentials are configured in CI
+        shell: pwsh
+        run: |
+          if (Get-ChildItem Env: | Where-Object { $_.Name -match '^(MT5|EXNESS|BROKER)_.*(PASSWORD|TOKEN|SECRET|KEY)$' }) {
+            throw "Unexpected broker credential environment variable in offline CI."
+          }
+          Write-Host "Offline CI has no broker credentials and cannot submit orders."
