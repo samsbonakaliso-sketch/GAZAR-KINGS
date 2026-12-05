@@ -18,7 +18,8 @@ section{margin-top:16px}h3{font-size:13px;letter-spacing:1.2px;color:var(--gold)
 <header><div class="mark">G</div><div><h1>GAZAR KING</h1><div class="tag">ADAPT. ENDURE. CONQUER.</div></div><div class="pill">ANDROID COMPANION</div></header>
 <main>
 <div class="hero"><div class="eyebrow">MOBILE COMMAND CENTRE</div><h2>Stay in control.</h2><p>This companion now loads the project's recorded readiness snapshot. It is not connected to the Windows trading engine or broker.</p><div class="status"><i class="dot"></i><span id="overall">LOADING RECORDED STATUS…</span></div></div>
-<div class="warning" id="snapshotWarning">Historical evidence only. No live quotes, account balances or trading signals are provided.</div>
+<div class="warning" id="snapshotWarning">Historical evidence only. No live quotes, account balances or trading signals are provided. Use the independent broker bridge below for a fresh authenticated account check.</div>
+<section class="card" id="bridgePanel"></section>
 <div class="grid">
 <div class="card"><div class="k">LAST RECORDED BROKER</div><div class="v" id="broker">—</div><div class="s" id="brokerSub">Loading evidence…</div></div>
 <div class="card"><div class="k">PROJECT READINESS</div><div class="v blocked" id="readiness">—</div><div class="s">Recorded readiness decision</div></div>
@@ -83,4 +84,4 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;
 install.addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;install.hidden=true});
 $('refresh').addEventListener('click',refreshStatus);$('lockBtn').addEventListener('click',()=>setLock(true));$('help').addEventListener('click',()=>{$('helpPanel').hidden=!$('helpPanel').hidden});
 refreshStatus();
-</script></body></html>
+</script><script src="./bridge.js" defer></script></body></html>
