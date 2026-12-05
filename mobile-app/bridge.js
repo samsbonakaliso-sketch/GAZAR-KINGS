@@ -29,7 +29,20 @@
     <p class="note">This proves account connectivity only. It does not provide quotes or authorize orders. Live trading and order placement remain disabled.</p>`;
   const $ = id => document.getElementById(id);
   const urlInput = $("bridgeUrl"), tokenInput = $("bridgeToken"), result = $("bridgeResult"), details = $("bridgeDetails");
-  try { urlInput.value = sessionStorage.getItem("gazar.bridge.url") || ""; } catch (_) {}
+  const DEFAULT_BRIDGE_URL = "https://gazar-king-exness-bridge.samsbonakaliso.workers.dev";
+  try { urlInput.value = sessionStorage.getItem("gazar.bridge.url") || DEFAULT_BRIDGE_URL; } catch (_) { urlInput.value = DEFAULT_BRIDGE_URL; }
+  async function readJson(response, label) {
+    const contentType = response.headers.get("content-type") || "";
+    const body = await response.text();
+    if (!contentType.toLowerCase().includes("application/json")) {
+      const hint = /<\\s*!doctype|<\\s*html/i.test(body)
+        ? " The server returned a website HTML page, not the Exness bridge API. Use the deployed `gazar-king-exness-bridge` Worker URL and deploy `bridge/worker.js` from the `bridge` directory."
+        : " The server did not identify its response as JSON.";
+      throw new Error(label + " returned a non-JSON response (HTTP " + response.status + ")." + hint);
+    }
+    try { return body ? JSON.parse(body) : {}; }
+    catch (_) { throw new Error(label + " returned invalid JSON (HTTP " + response.status + ")."); }
+  }
   function status(message, good = false) {
     result.textContent = message;
     result.style.borderColor = good ? "#247c63" : "#8c6d2d";
@@ -39,7 +52,9 @@
   $("bridgeClear").addEventListener("click", () => {
     tokenInput.value = "";
     details.hidden = true;
-    status("Session cleared. No broker credentials were stored on this device.");
+    try { sessionStorage.removeItem("gazar.bridge.url"); } catch (_) {}
+    urlInput.value = DEFAULT_BRIDGE_URL;
+    status("Session cleared. The configured Exness bridge URL has been restored; no broker credentials were stored on this device.");
   });
   $("bridgeConnect").addEventListener("click", async () => {
     const rawUrl = urlInput.value.trim().replace(/\/$/, "");
@@ -60,12 +75,12 @@
     try {
       const health = await fetch(base.origin + "/api/health", { cache: "no-store" });
       if (!health.ok) throw new Error("Bridge health check failed (HTTP " + health.status + ").");
-      const h = await health.json();
+      const h = await readJson(health, "Bridge health check");
       if (h.mode !== "read_only" || h.order_placement !== false) throw new Error("Bridge safety check failed.");
       const response = await fetch(base.origin + "/api/account", {
         method: "GET", cache: "no-store", headers: { "Authorization": "Bearer " + token, "Accept": "application/json" }
       });
-      const data = await response.json().catch(() => ({}));
+      const data = await readJson(response, "Broker account endpoint");
       if (!response.ok || !data.connected) {
         const suffix = data.exness_code ? " (Exness code " + data.exness_code + ")" : "";
         throw new Error((data.error || "Broker connection failed (HTTP " + response.status + ").") + suffix);
