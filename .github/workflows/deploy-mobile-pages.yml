@@ -22,6 +22,28 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate Android companion files
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("mobile-app")
+          required = ["index.html", "manifest.webmanifest", "icon.svg", "sw.js", "status.json"]
+          missing = [name for name in required if not (root / name).is_file()]
+          if missing:
+              raise SystemExit(f"Missing mobile files: {missing}")
+          status = json.loads((root / "status.json").read_text(encoding="utf-8"))
+          assert status["schema_version"] == 1
+          assert status["evidence_type"] == "HISTORICAL_READ_ONLY_SNAPSHOT"
+          assert status["execution_authorized"] is False
+          assert status["orders_sent"] == 0
+          assert status["readiness"] == "NOT_READY_FOR_DEMO_TRADING"
+          page = (root / "index.html").read_text(encoding="utf-8")
+          for marker in ("status.json", "NOT_CONNECTED", "NOT AVAILABLE"):
+              if marker not in page:
+                  raise SystemExit(f"Mobile page missing expected safety marker: {marker}")
+          print("Mobile companion validation passed; trading remains disabled.")
+          PY
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload mobile companion
