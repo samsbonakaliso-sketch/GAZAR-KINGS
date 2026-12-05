@@ -43,16 +43,16 @@ section{margin-top:16px}h3{font-size:13px;letter-spacing:1.2px;color:var(--gold)
 <div class="row"><span>Mobile emergency lock</span><b class="ready" id="lockState">ENGAGED</b></div>
 <div class="row"><span>Live trading</span><b class="blocked">DISABLED</b></div>
 <div class="row"><span>Mobile order authorization</span><b class="blocked">NOT AVAILABLE</b></div>
-<div class="row"><span>Current broker connection</span><b class="blocked">NOT CONNECTED</b></div>
+<div class="row"><span>Current broker connection</span><b class="blocked" id="brokerConnectionState">NOT CONNECTED</b></div>
 </section>
 <div class="lock" id="lockNote">Mobile lock is engaged locally on this device. It does not control the separate Windows application or broker account.</div>
 <div class="actions"><button id="refresh" class="primary">REFRESH RECORDED STATUS</button><button class="danger" id="lockBtn">ENGAGE MOBILE LOCK</button><button id="help">HOW TO CONNECT THE ENGINE</button><button id="install" hidden>INSTALL ON ANDROID</button></div>
 <section class="card" id="helpPanel" hidden><h3>WHAT IS REQUIRED FOR LIVE MOBILE STATUS?</h3>
-<div class="row"><span>Stable Windows host running GAZAR</span><b class="blocked">REQUIRED</b></div>
-<div class="row"><span>Authenticated encrypted API</span><b class="blocked">NOT BUILT</b></div>
-<div class="row"><span>Read-only broker adapter</span><b class="blocked">NOT CONNECTED</b></div>
-<div class="row"><span>Mobile trading controls</span><b class="blocked">NOT ENABLED</b></div>
-<p class="note">The desktop project uses Windows Python, Tkinter and the MetaTrader 5 terminal. GitHub Pages can host this phone interface but cannot run that Windows process. A separate authenticated backend must be deployed on a stable host before live status can be displayed. The mobile app will remain read-only.</p></section>
+<div class="row"><span>Cloudflare Worker deployment</span><b class="blocked">OWNER SETUP</b></div>
+<div class="row"><span>Eligible Exness API credentials</span><b class="blocked">REQUIRED</b></div>
+<div class="row"><span>Trading API permission</span><b class="blocked">READ-ONLY</b></div>
+<div class="row"><span>Android owner authentication</span><b class="blocked">REQUIRED</b></div>
+<p class="note">This independent route does not need the Lenovo laptop or an MT5 terminal. GitHub Pages hosts the phone interface; Cloudflare Worker signs Exness requests securely. The phone app remains read-only.</p></section>
 <p class="note" id="sourceNote">Source evidence and its date will be shown here.</p>
 </main>
 <footer>GAZAR KING · MOBILE COMPANION · SAFE MODE</footer>
