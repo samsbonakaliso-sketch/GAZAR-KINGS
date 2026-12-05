@@ -1,0 +1,24 @@
+name: Android bridge safety checks
+
+on:
+  push:
+    branches:
+      - main
+      - "engineering/**"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bridge-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Android bridge contract tests
+        run: python -m pytest -q tests/test_android_bridge_contract.py
