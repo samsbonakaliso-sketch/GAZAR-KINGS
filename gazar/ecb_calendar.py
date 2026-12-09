@@ -3,7 +3,7 @@
 The official schedule identifies the second day of monetary-policy meetings
 and the associated press conference. The ECB states decisions are published
 at 14:15 CET. The adapter preserves the event date and applies that clock
-time using Europe/Frankfurt timezone rules. The public schedule page does
+time using the IANA Europe/Berlin timezone rules. The public schedule page does
 not expose a reliable publisher-update timestamp, so snapshots remain
 DEGRADED pending independent freshness evidence.
 """
