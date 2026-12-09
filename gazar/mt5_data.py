@@ -84,26 +84,38 @@ class MarketDataSnapshot:
     refresh_diagnostics: tuple[dict[str, Any], ...] = ()
 
 
+@dataclass(frozen=True)
+class ResearchMarketDataSnapshot:
+    """Broker-independent closed-candle snapshot; deliberately contains no quote."""
+    symbol: str
+    candles: dict[str, list[Candle]]
+    quality: dict[str, DataQuality]
+    synchronization: dict[str, Any]
+
+
 @runtime_checkable
-class MarketDataProvider(Protocol):
-    """Read-only normalized market-data contract consumed by the analysis pipeline.
-
-    Implementations must return validated, closed candles and a broker/venue quote
-    snapshot with UTC capture time. Research providers may implement this contract
-    without importing or connecting to MetaTrader5. Execution authorization remains
-    a separate boundary and must independently validate its execution venue.
-    """
-
+class ResearchCandleProvider(Protocol):
+    """Independent research-data contract; does not require a broker quote/account."""
     def fetch_closed_candles(
         self, symbol: str, timeframe: str, count: int = 500,
         now: int | None = None,
     ) -> tuple[list[Candle], DataQuality]:
         ...
 
+
+@runtime_checkable
+class ExecutionQuoteProvider(Protocol):
+    """Execution-venue quote/specification contract, separate from research prices."""
     def fetch_symbol_snapshot(
         self, symbol: str, captured_at: int | None = None,
     ) -> SymbolSnapshot:
         ...
+
+
+@runtime_checkable
+class MarketDataProvider(ResearchCandleProvider, ExecutionQuoteProvider, Protocol):
+    """Legacy composite contract retained for existing MT5 collection callers."""
+    pass
 
 
 class MT5DiagnosticsError(RuntimeError):
@@ -1109,3 +1121,63 @@ def collect_closed_market_data(client: MarketDataProvider, store: CandleStore, *
         resolved_symbol, series, quality, symbol_snapshot, synchronization,
         resolution, tuple(refresh_diagnostics),
     )
+ 
+def collect_research_market_data(
+    provider: ResearchCandleProvider,
+    store: CandleStore,
+    *,
+    symbol: str,
+    bars: int = 500,
+    now: int | None = None,
+) -> ResearchMarketDataSnapshot:
+    """Collect broker-independent research candles without requesting a quote.
+
+    Provider output is revalidated locally, only fully closed candles are persisted,
+    and source quality failures remain failures. This snapshot is not sufficient for
+    execution authorization; the execution adapter must independently supply a
+    current venue quote and contract specifications.
+    """
+    if not isinstance(symbol, str) or not symbol.strip():
+        raise ValueError("symbol must be non-empty")
+    if isinstance(bars, bool) or not isinstance(bars, int) or bars < 2:
+        raise ValueError("bars must be an integer >= 2")
+    if not isinstance(provider, ResearchCandleProvider):
+        raise TypeError("provider must implement ResearchCandleProvider")
+
+    requested_symbol = symbol.strip()
+    cutoff = int(
+        now if now is not None else datetime.now(timezone.utc).timestamp()
+    )
+    series: dict[str, list[Candle]] = {}
+    quality: dict[str, DataQuality] = {}
+    for timeframe in REQUIRED_TIMEFRAMES:
+        supplied, source_report = provider.fetch_closed_candles(
+            requested_symbol, timeframe, bars, now=cutoff,
+        )
+        normalized, normalized_report = normalize_rates(
+            (candle.to_dict() for candle in supplied),
+            symbol=requested_symbol,
+            timeframe=timeframe,
+            now=cutoff,
+        )
+        warnings = tuple(dict.fromkeys(
+            (*normalized_report.warnings, *source_report.warnings)
+        ))
+        report = replace(
+            normalized_report,
+            valid=bool(normalized_report.valid and source_report.valid),
+            received=source_report.received,
+            rejected=normalized_report.rejected + source_report.rejected,
+            warnings=warnings,
+        )
+        series[timeframe] = normalized
+        quality[timeframe] = report
+        store.save(requested_symbol, timeframe, normalized)
+
+    synchronization = synchronize_timeframes(
+        series, symbol=requested_symbol, cutoff=cutoff,
+    )
+    return ResearchMarketDataSnapshot(
+        requested_symbol, series, quality, synchronization,
+    )
+
