@@ -84,8 +84,9 @@ class MT5DataTests(unittest.TestCase):
             provider = IndependentResearchFeed()
             self.assertIsInstance(provider, ResearchCandleProvider)
             self.assertFalse(isinstance(provider, ExecutionQuoteProvider))
+            store = CandleStore(Path(td) / "research.db")
             snapshot = collect_research_market_data(
-                provider, CandleStore(Path(td) / "research.db"),
+                provider, store,
                 symbol="XAUUSD", bars=100, now=1_780_000_000,
             )
 
@@ -136,7 +137,7 @@ class MT5DataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             snapshot = collect_research_market_data(
                 InvalidResearchFeed(), CandleStore(Path(td) / "research.db"),
-                symbol="XAUUSD", now=100_000,
+                symbol="XAUUSD", now=1_780_000_000,
             )
         for report in snapshot.quality.values():
             self.assertFalse(report.valid)
