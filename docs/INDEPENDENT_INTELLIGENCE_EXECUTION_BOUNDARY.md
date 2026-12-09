@@ -64,3 +64,19 @@ Provider selection is conditional on verified documentation, actual endpoint beh
 - Missing, stale, malformed, rate-limited or contradictory data blocks affected decisions and is visible in diagnostics.
 - Existing Windows MT5, safety, event, packaging and dashboard contracts remain compatible.
 - Full supported test suite, compile checks, dependency checks and JavaScript checks pass; unavailable platform checks are explicitly reported as NOT RUN.
+
+
+## Findings from the existing repository audit
+
+The current implementation already provides useful building blocks, so this is an adapter-boundary refactor rather than a rewrite:
+
+- `gazar/mt5_data.py` contains the read-only MT5 market-data client, closed-candle validation, seven-timeframe synchronization and SQLite `CandleStore`. The client is the current live candle acquisition path; it must become one implementation of a market-data interface, not the owner of that interface.
+- `gazar/historical_data.py` imports historical candle datasets with provider/broker/instrument provenance and strict validation eligibility. Preserve this contract; it is useful for independently sourced replay data.
+- `gazar/market_engine.py` analyzes validated OHLCV bars and has no broker dependency. Keep it downstream of normalized candle data.
+- `gazar/event_providers.py` currently registers `trading_economics`, `gdacs`, `usgs` and `gdelt`; its critical set is `trading_economics` plus `gdelt`. This is the immediate calendar dependency that must be redesigned only after replacement coverage and tests exist.
+- `gazar/orchestrator.py` composes MT5 market data, event intelligence, analysis and execution. The first code change should introduce an injectable market-data provider contract at this seam, preserving the current MT5 implementation as the default execution-venue adapter.
+- Existing tests include `tests/test_mt5_data.py`, `tests/test_historical_data.py`, `tests/test_event_providers.py`, `tests/test_market_engine.py` and orchestrator/integration tests. Extend these contracts rather than replacing fixtures or lowering assertions.
+
+### Implementation status
+
+This pull request adds the architecture decision and records the actual call-path findings. It does **not** claim that independent live market feeds or official calendar adapters have been implemented, that the full test suite has run, or that the system is ready to trade. The next code PR must add the provider interface and contract tests first; only then should individual providers be integrated.
