@@ -274,11 +274,11 @@ def assess_event_risk(*, symbol: str, timestamp_utc: int,
         )
     if feed_status and feed_status != "READY":
         reason = (
-            "Event-provider coverage is incomplete; active event windows from "
-            "available feeds still veto, and event-dependent strategies remain restricted."
+            "Event-provider coverage is incomplete; no-event clearance cannot be "
+            "established. Trading is blocked until all required event coverage is READY."
         )
         return EventRiskSnapshot(
-            feed_status, True, symbol.strip().upper(), now, feed_age, (), (),
+            feed_status, False, symbol.strip().upper(), now, feed_age, (), (),
             (reason,),
             provider_status=feed_status,
             coverage_complete=False,
