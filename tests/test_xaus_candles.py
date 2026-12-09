@@ -40,14 +40,14 @@ class XausChartCandidateProviderTests(unittest.TestCase):
         )
         for payload, tf in cases:
             with self.subTest(payload=payload), self.assertRaises(ValueError):
-                self.provider(payload).fetch_closed_candles(tf, now_utc=self.NOW)
+                self.provider(payload).fetch_candidate_candles(tf, now_utc=self.NOW)
 
     def test_rejects_old_or_future_response_timestamps(self):
         old = self.make_payload(updated_at="2026-12-09T18:00:00Z")
         future = self.make_payload(updated_at="2026-12-09T20:01:00Z")
         for payload in (old, future):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
-                self.provider(payload).fetch_closed_candles("M5", now_utc=self.NOW)
+                self.provider(payload).fetch_candidate_candles("M5", now_utc=self.NOW)
 
     def test_rejects_malformed_ohlc_and_forming_candles(self):
         bad = self.make_payload(points=[{"t": int(self.NOW.timestamp())-600,
@@ -56,14 +56,14 @@ class XausChartCandidateProviderTests(unittest.TestCase):
                                              "o": 4200, "h": 4202, "l": 4198, "c": 4201}])
         for payload in (bad, forming):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
-                self.provider(payload).fetch_closed_candles("M5", now_utc=self.NOW)
+                self.provider(payload).fetch_candidate_candles("M5", now_utc=self.NOW)
 
     def test_rejects_naive_clock_and_invalid_timeframe(self):
         with self.assertRaisesRegex(ValueError, "timezone-aware"):
-            self.provider(self.make_payload()).fetch_closed_candles(
+            self.provider(self.make_payload()).fetch_candidate_candles(
                 "M5", now_utc=datetime(2026, 12, 9))
         with self.assertRaises(ValueError):
-            self.provider(self.make_payload()).fetch_closed_candles("M2", now_utc=self.NOW)
+            self.provider(self.make_payload()).fetch_candidate_candles("M2", now_utc=self.NOW)
 
     def test_aggregates_only_complete_aligned_h4_bars(self):
         start = int(self.NOW.timestamp()) - 5 * 3600
@@ -74,7 +74,7 @@ class XausChartCandidateProviderTests(unittest.TestCase):
             points.append({"t": t, "o": 4200+offset, "h": 4205+offset,
                            "l": 4195+offset, "c": 4202+offset, "v": 10})
         payload = self.make_payload(interval="1h", points=points)
-        result = self.provider(payload).fetch_closed_candles("H4", now_utc=self.NOW)
+        result = self.provider(payload).fetch_candidate_candles("H4", now_utc=self.NOW)
         self.assertTrue(all(c.time % 14400 == 0 for c in result.candles))
         self.assertEqual(result.usage_rights_status, "UNVERIFIED")
 
