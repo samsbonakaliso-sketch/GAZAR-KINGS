@@ -28,7 +28,13 @@ PROVIDER_NAMES = (
     "gdelt",
 )
 MAX_RESPONSE_BYTES = 2_000_000
-CRITICAL_EVENT_PROVIDERS = ("trading_economics", "gdelt")
+# Scheduled macro releases and unscheduled intelligence are separate coverage lanes.
+# GDELT is a news search source, not a scheduled economic calendar.
+ECONOMIC_CALENDAR_PROVIDERS = ("trading_economics",)
+GEOPOLITICAL_NEWS_PROVIDERS = ("gdelt",)
+NATURAL_DISASTER_PROVIDERS = ("gdacs", "usgs")
+# Backwards-compatible name: "critical" means scheduled macro coverage only.
+CRITICAL_EVENT_PROVIDERS = ECONOMIC_CALENDAR_PROVIDERS
 DEFAULT_COUNTRIES = (
     "United States", "Euro Area", "United Kingdom", "Japan",
     "China", "Canada", "Australia", "Switzerland",
@@ -767,7 +773,7 @@ def _fetch_gdelt(config: ProviderConfig, now: int,
 def critical_coverage_blockers(
         snapshot: EventIntelligenceSnapshot) -> tuple[str, ...]:
     blockers: list[str] = []
-    for provider in CRITICAL_EVENT_PROVIDERS:
+    for provider in ECONOMIC_CALENDAR_PROVIDERS:
         status = snapshot.providers.get(provider)
         if status is None:
             blockers.extend(
@@ -879,7 +885,36 @@ def fetch_event_intelligence(
             "cache_max_age_seconds": cfg.provider_cache_max_age_seconds,
             "cache_enabled": cache_enabled,
         },
-        "critical_providers": list(CRITICAL_EVENT_PROVIDERS),
+        "critical_providers": list(ECONOMIC_CALENDAR_PROVIDERS),
+        "coverage_lanes": {
+            "scheduled_economic_calendar": {
+                "providers": list(ECONOMIC_CALENDAR_PROVIDERS),
+                "status": (
+                    "READY"
+                    if all(providers.get(name) and providers[name].status == "READY"
+                           for name in ECONOMIC_CALENDAR_PROVIDERS)
+                    else "DEGRADED"
+                ),
+            },
+            "geopolitical_news": {
+                "providers": list(GEOPOLITICAL_NEWS_PROVIDERS),
+                "status": (
+                    "READY"
+                    if all(providers.get(name) and providers[name].status == "READY"
+                           for name in GEOPOLITICAL_NEWS_PROVIDERS)
+                    else "DEGRADED"
+                ),
+            },
+            "natural_disaster_alerts": {
+                "providers": list(NATURAL_DISASTER_PROVIDERS),
+                "status": (
+                    "READY"
+                    if all(providers.get(name) and providers[name].status == "READY"
+                           for name in NATURAL_DISASTER_PROVIDERS)
+                    else "DEGRADED"
+                ),
+            },
+        },
         "provider_health": {
             name: {
                 "attempts": status.attempts,
