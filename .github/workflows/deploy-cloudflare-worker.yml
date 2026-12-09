@@ -63,3 +63,12 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4"
           command: deploy --config wrangler.toml
+
+
+      - name: Verify deployed Worker health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKER_URL="https://gazar-king-exness-bridge.samsbonakaliso.workers.dev"
+          RESPONSE="$(curl --fail --silent --show-error --max-time 15 "$WORKER_URL/api/health")"
+          python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("mode") == "read_only"; assert d.get("order_placement") is False; assert d.get("credentials_in_browser") is False; print("Deployed Worker health verified: read-only, no order route.")' "$RESPONSE"
