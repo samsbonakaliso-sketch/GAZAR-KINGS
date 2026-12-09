@@ -36,11 +36,11 @@ class FOMCMeetingWindow:
     end_date: date
     meeting_type: str
     date_precision: str = "DATE_ONLY"
-    source_timezone: str = "America/New_York"
+    source_timezone: str = "UNSPECIFIED_DATE_ONLY"
     source: str = "FEDERAL_RESERVE_FOMC_OFFICIAL"
     source_url: str = FOMC_CALENDAR_URL
     verification_status: str = "OFFICIAL_PUBLISHED_MEETING_DATES"
-    protection_rule: str = "ADVISORY_BLOCK_FOR_EACH_SOURCE_LOCAL_CALENDAR_DATE"
+    protection_rule: str = "ADVISORY_BLOCK_FOR_EACH_PUBLISHED_CALENDAR_DATE"
 
 
 @dataclass(frozen=True)
