@@ -37,8 +37,8 @@ def test_parses_date_only_windows_and_marks_strategy_meeting():
     assert first.start_date == date(2027, 1, 26)
     assert first.end_date == date(2027, 1, 27)
     assert first.date_precision == "DATE_ONLY"
-    assert first.source_timezone == "America/New_York"
-    assert first.protection_rule == "ADVISORY_BLOCK_FOR_EACH_SOURCE_LOCAL_CALENDAR_DATE"
+    assert first.source_timezone == "UNSPECIFIED_DATE_ONLY"
+    assert first.protection_rule == "ADVISORY_BLOCK_FOR_EACH_PUBLISHED_CALENDAR_DATE"
     strategy = [item for item in result.meetings if item.meeting_type == "STRATEGY_ONLY"]
     assert len(strategy) == 1
     assert strategy[0].start_date == date(2027, 10, 26)
