@@ -99,3 +99,8 @@ def test_mobile_copy_does_not_claim_standard_mt5_api_compatibility():
     assert "OPTIONAL EXNESS TRADER API — NOT MT5" in mobile
     assert "gazar-kings" in readme
     assert "gazar-king-exness-bridge" not in readme
+
+
+def test_android_pwa_cache_version_bumps_when_mobile_assets_change():
+    worker = (ROOT / "mobile-app" / "sw.js").read_text(encoding="utf-8")
+    assert "gazar-android-companion-v4" in worker
