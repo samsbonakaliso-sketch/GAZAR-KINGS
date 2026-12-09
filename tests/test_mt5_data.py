@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from gazar.mt5_data import (Candle, CandleStore, DataQuality, ExecutionQuoteProvider, MarketDataProvider, MT5ReadOnlyClient, ResearchCandleProvider,
+from gazar.mt5_data import (Candle, CandleStore, DataQuality, ExecutionQuoteProvider, MarketDataProvider, MT5ReadOnlyClient, ResearchCandleProvider, ResearchCandleBatch, ResearchCandleProvenance,
     REQUIRED_TIMEFRAMES, TIMEFRAME_SECONDS, SymbolSnapshot, collect_closed_market_data,
     normalize_rates, synchronize_timeframes, candle_close_time, collect_research_market_data)
 
@@ -67,7 +67,18 @@ class MT5DataTests(unittest.TestCase):
                     True, symbol, timeframe, 2, 1, 1, 0, False, 0,
                     ("UPSTREAM_FORMING_BAR_REJECTED",),
                 )
-                return candles, report
+                provenance = ResearchCandleProvenance(
+                    provider="fixture-independent-feed",
+                    instrument="XAUUSD",
+                    timeframe=timeframe,
+                    source_as_of_utc=now - seconds,
+                    retrieved_at_utc=now,
+                    source_reference="https://data.example.test/xauusd",
+                    price_type="mid",
+                    units="USD_per_troy_ounce",
+                    symbol_mapping="XAUUSD->XAUUSD",
+                )
+                return ResearchCandleBatch(tuple(candles), report, provenance)
 
         with tempfile.TemporaryDirectory() as td:
             provider = IndependentResearchFeed()
@@ -81,6 +92,8 @@ class MT5DataTests(unittest.TestCase):
             self.assertEqual(snapshot.symbol, "XAUUSD")
             self.assertTrue(snapshot.synchronization["synchronized"])
             self.assertNotIn("symbol_snapshot", snapshot.__dataclass_fields__)
+            self.assertEqual(snapshot.provenance["H1"].provider, "fixture-independent-feed")
+            self.assertEqual(snapshot.provenance["H1"].price_type, "mid")
             self.assertEqual(len(provider.calls), len(REQUIRED_TIMEFRAMES))
             for timeframe in REQUIRED_TIMEFRAMES:
                 self.assertEqual(len(snapshot.candles[timeframe]), 1)
@@ -107,7 +120,18 @@ class MT5DataTests(unittest.TestCase):
                     False, symbol, timeframe, 1, 1, 0, 0, False, 0,
                     ("SOURCE_INTEGRITY_FAILURE",),
                 )
-                return [candle], report
+                provenance = ResearchCandleProvenance(
+                    provider="fixture-independent-feed",
+                    instrument="XAUUSD",
+                    timeframe=timeframe,
+                    source_as_of_utc=now - seconds,
+                    retrieved_at_utc=now,
+                    source_reference="https://data.example.test/xauusd",
+                    price_type="mid",
+                    units="USD_per_troy_ounce",
+                    symbol_mapping="XAUUSD->XAUUSD",
+                )
+                return ResearchCandleBatch((candle,), report, provenance)
 
         with tempfile.TemporaryDirectory() as td:
             snapshot = collect_research_market_data(
