@@ -97,6 +97,15 @@ def _property(line: str) -> tuple[str, dict[str, str], str] | None:
     return name, params, value
 
 
+def _is_holiday(summary: str) -> bool:
+    text = summary.casefold().strip()
+    return any(name in text for name in (
+        "new year's day", "martin luther king", "washington's birthday",
+        "memorial day", "juneteenth", "independence day", "labor day",
+        "columbus day", "veterans day", "thanksgiving", "christmas day",
+    ))
+
+
 def _impact(summary: str) -> str:
     text = summary.casefold()
     if any(term in text for term in (
@@ -145,7 +154,7 @@ def parse_bls_ics(payload: bytes, *, now_utc: int,
             if not summary or not uid or not start_value:
                 raise BLSCalendarError("EVENT_REQUIRED_FIELD_MISSING")
             if start_params.get("VALUE", "").upper() == "DATE" or re.fullmatch(r"\d{8}", start_value):
-                if "holiday" in summary.casefold():
+                if _is_holiday(summary):
                     current = None
                     continue
                 raise BLSCalendarError("UNSUPPORTED_DATE_ONLY_RELEASE")
