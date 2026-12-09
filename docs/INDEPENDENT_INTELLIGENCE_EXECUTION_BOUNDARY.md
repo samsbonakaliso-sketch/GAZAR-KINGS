@@ -1,0 +1,66 @@
+# GAZAR KING — Independent Intelligence / Broker Execution Boundary
+
+**Status:** Architecture decision and implementation contract  
+**Target:** XAUUSDm research first; DEMO-only execution remains separately gated  
+**Branch:** `independent-intelligence-broker-neutral`
+
+## Decision
+
+Separate GAZAR KING into three independently testable boundaries:
+
+1. **Intelligence and research:** obtains, timestamps, validates, normalizes, stores and analyzes independent market and event data. It must not require a broker login to produce a research snapshot.
+2. **Risk and execution authorization:** consumes a versioned candidate plus validated execution-time conditions. It owns all existing risk, certification, owner-approval, emergency-lockout and DEMO-only checks. It must fail closed.
+3. **Broker adapter:** supplies broker-authoritative executable bid/ask, symbol contract specifications, account mode where required, order acknowledgements, deals/fills and position reconciliation. It is not an intelligence or signal provider.
+
+The current Windows MT5 adapter remains the intended Exness DEMO execution adapter. The Android PWA/Cloudflare Worker remains read-only and must not gain an order endpoint. No broker API credentials are required for independent research.
+
+## Data-source roles
+
+| Data family | Primary source candidates | Role and constraints |
+|---|---|---|
+| Macroeconomic time series | FRED; official national statistical agencies; ECB Data Portal | Fundamentals and regime context. Preserve series ID, units, release/observation time, retrieval time, revisions and licensing. A time series is not automatically an economic calendar. |
+| Scheduled releases | Official BLS, BEA, Federal Reserve, ECB, BoE, BoJ and other central-bank/statistical-agency release calendars | Build a multi-source schedule with event time, timezone, country/currency, impact rationale, source URL and last-verified timestamp. Do not infer missing release times. |
+| Geopolitical reporting | GDELT plus corroborating primary/credible reporting | Treat media-derived records as reports, not verified facts. Deduplicate, retain source links, timestamps and uncertainty. Rate limits or missing feeds must remain visible. |
+| Natural hazards | GDACS and USGS | Official alert/event context; retain event identity, severity, geometry/location, issue/update times and source freshness. |
+| Gold/FX market candles | Independently licensed market-data feeds evaluated separately | Research prices only. Verify XAUUSD instrument mapping, bid/ask or OHLC semantics, timezone, timestamps, bar closure, gaps, historical depth, rate limits and redistribution rights. Never assume spot XAUUSD equals Exness XAUUSDm CFD. |
+| Execution quote/specification | Selected broker adapter at decision/execution boundary | Last-mile validation only: executable bid/ask, spread, tick/contract/volume/stop specifications, margin and broker state. Never use this feed as the source of research signals. |
+
+Provider selection is conditional on verified documentation, actual endpoint behavior, free-tier limits, availability, licensing and test evidence. No provider is to be labelled free, reliable, independent or production-ready based only on marketing claims.
+
+## Required contracts
+
+- Every observation carries `provider`, `instrument_or_series`, `source_timestamp`, `retrieved_at_utc`, `timezone`, `units`, `quality_status` and a stable source identifier.
+- Preserve raw source timestamps and payload provenance; normalize internal event times to UTC. South African time is presentation-only.
+- Distinguish `READY`, `DEGRADED`, `NOT_CONFIGURED`, `STALE`, `INVALID` and `FAILED`. A cached response may support analysis only within an explicit freshness policy and must never be relabelled as a fresh successful fetch.
+- Cross-source comparisons must account for instrument basis, venue, spread, timestamp skew and session. Disagreement beyond a tested threshold blocks a candidate.
+- Missing or contradictory critical data blocks the affected decision. Noncritical provider success must not conceal critical coverage failure.
+- Strategy snapshots identify exact data versions, source timestamps, strategy version, regime, evidence, invalidation, costs, event exposure and rejection reasons.
+- Independent research can run without broker credentials. Execution still requires a fresh broker-authoritative quote/specification and all existing safety approvals.
+
+## Implementation sequence
+
+1. **Inventory and contracts:** map current event, candle, cache, storage, strategy and broker call paths. Add contract tests before changing behavior.
+2. **Provider registry:** introduce explicit provider capabilities, source roles, health, licensing/limits metadata and deterministic configuration. Keep existing adapters compatible.
+3. **Official event schedule adapters:** implement and test official release calendars only after endpoint/schema/timezone behavior is verified. Avoid scraping fragile pages when an official machine-readable feed exists.
+4. **Independent market-data adapters:** evaluate at least two candidate feeds for XAUUSD/FX. Build read-only adapters and fixtures from documented schemas; never synthesize production prices. Compare aligned bars and record basis/quality.
+5. **Intelligence independence:** prove research snapshots can be built with broker adapter absent; prove execution is blocked when broker quote/specification is absent or stale.
+6. **Validation:** add replay, chronological walk-forward, untouched out-of-sample, feed outage, stale data, disagreement, rate-limit, duplicate, timezone/DST, partial-bar and restart tests.
+7. **Operational handoff:** after all checks, prepare a reviewable PR and update progress with exact test commands/results. Windows/MT5 tests remain NOT RUN unless run on Windows with the real terminal.
+
+## Safety and non-goals
+
+- DEMO ONLY. No live execution path, no order endpoint in Cloudflare, no automatic order submission and no change to existing risk limits, certification, approvals or emergency lockout.
+- No real-money broker connection, broker-side action, order, position modification or account arming during this engineering task.
+- No fabricated prices, candles, events, fills, account state or provider health.
+- No paid API, recurring charge, new secret or commercial data redistribution without explicit owner approval.
+- Do not delete or silently demote existing event sources. Keep compatibility and report the exact source coverage required by each decision.
+- Independent intelligence does not guarantee profitable signals. No performance or readiness claim without reproducible out-of-sample and operational evidence.
+
+## Acceptance criteria
+
+- Research pipeline starts and produces a clearly labelled snapshot without any broker credentials or terminal.
+- Each data point is traceable to source, timestamp, instrument/series and quality status.
+- Independent price feed(s) are compared against each other and against the broker execution quote only at the execution boundary; basis differences are measured, not assumed away.
+- Missing, stale, malformed, rate-limited or contradictory data blocks affected decisions and is visible in diagnostics.
+- Existing Windows MT5, safety, event, packaging and dashboard contracts remain compatible.
+- Full supported test suite, compile checks, dependency checks and JavaScript checks pass; unavailable platform checks are explicitly reported as NOT RUN.
