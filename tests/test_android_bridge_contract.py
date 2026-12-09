@@ -64,3 +64,14 @@ def test_mobile_bridge_worker_hostname_matches_wrangler_worker_name():
     hostname = match.group(1)
     assert hostname.split(".", 1)[0] == config["name"]
     assert config["vars"]["ALLOWED_ORIGIN"] == "https://samsbonakaliso-sketch.github.io"
+
+
+def test_public_health_reports_only_configuration_presence_not_secret_values():
+    source = (ROOT / "bridge" / "worker.js").read_text(encoding="utf-8")
+    mobile = (ROOT / "mobile-app" / "bridge.js").read_text(encoding="utf-8")
+    assert "broker_api_configured: brokerConfigured" in source
+    assert "owner_auth_configured: ownerAuthConfigured" in source
+    assert "EXN_API_KEY" in mobile and "EXN_PRIVATE_KEY" in mobile
+    assert "h.broker_api_configured !== true" in mobile
+    assert "h.owner_auth_configured !== true" in mobile
+    assert "credentials_in_browser: false" in source
