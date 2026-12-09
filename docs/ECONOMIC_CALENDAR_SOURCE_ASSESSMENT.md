@@ -39,6 +39,15 @@ The Fed publishes meeting dates/ranges, statements and minutes. Its current cale
 
 `gazar/federal_reserve_calendar.py` now provides an isolated, fixture-tested adapter. It preserves start/end dates with `DATE_ONLY` precision, explicitly leaves the timezone unspecified rather than inferring one, labels strategy-only meetings, and records an advisory block for each published calendar date. It does not create a `MarketEvent`, midnight timestamp, or exact decision time. The adapter is not connected to runtime event-risk logic and its U.S.-only coverage cannot satisfy global scheduled-calendar requirements.
 
+### Bank of England / Monetary Policy Committee (BoE)
+
+- Confirmed MPC announcement dates: https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
+- Monetary policy publication-time guidance: https://www.bankofengland.co.uk/monetary-policy-
+
+The Bank's official upcoming-dates page labels its 2026 and 2027 MPC announcement dates as confirmed and identifies the dates that also include a Monetary Policy Report. Its monetary-policy guidance states that MPC decisions and minutes are published at 12 noon on the announcement day. The adapter combines these two official facts: it parses the announced dates and applies the official noon publication rule in the IANA `Europe/London` timezone. UTC timestamps are calculated with timezone database rules, so GMT/BST changes are handled rather than hardcoded.
+
+`gazar/boe_calendar.py` provides an isolated, fixture-tested adapter. It validates the displayed weekday against the calendar date, keeps the MPR flag, tracks the schedule page's last-updated date, rejects stale/future publisher dates, and uses bounded read-only HTTP. The current page's publisher update date is allowed a 180-day age window because the Bank labels these future dates confirmed; this is a freshness guard, not a claim that the page is continuously refreshed. Coverage is UK MPC announcements only. The adapter is not connected to runtime event-risk logic and cannot satisfy global scheduled-calendar requirements.
+
 ## Official API candidate with a key requirement
 
 ### FRED release dates
