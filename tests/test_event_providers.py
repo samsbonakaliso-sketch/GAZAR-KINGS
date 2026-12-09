@@ -422,7 +422,7 @@ def test_gdelt_429_retry_respects_five_second_minimum_interval(monkeypatch):
     assert "HTTP_429" in snapshot.diagnostics["provider_health"]["gdelt"]["diagnostics"]
 
 
-def test_gdelt_rate_limit_exhaustion_stays_degraded_and_critical(monkeypatch):
+def test_gdelt_rate_limit_exhaustion_degrades_news_lane_not_macro_calendar(monkeypatch):
     import gazar.event_providers as module
 
     delays = []
@@ -447,10 +447,12 @@ def test_gdelt_rate_limit_exhaustion_stays_degraded_and_critical(monkeypatch):
     assert snapshot.providers["gdelt"].error_code == "HTTP_429"
     assert snapshot.providers["gdelt"].event_count == 0
     assert all(delay >= 5.0 for delay in delays)
-    assert any(
-        item.startswith("gdelt: DEGRADED (HTTP_429)")
+    assert not any(
+        item.startswith("gdelt:")
         for item in critical_coverage_blockers(snapshot)
     )
+    assert snapshot.diagnostics["coverage_lanes"]["geopolitical_news"]["status"] == "DEGRADED"
+    assert snapshot.diagnostics["coverage_lanes"]["scheduled_economic_calendar"]["status"] == "READY"
 
 
 def test_blank_trading_economics_key_is_not_configured(monkeypatch):
