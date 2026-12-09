@@ -112,21 +112,14 @@ def parse_fomc_calendar(payload: bytes, *, now_utc: int,
         raise FederalReserveCalendarError("UNRECOGNIZED_OFFICIAL_PAGE")
 
     current_date = datetime.fromtimestamp(now_utc, tz=timezone.utc).date()
-    # Locate the first future-year FOMC section, rather than hardcoding a year.
-    sections = list(re.finditer(r"(?m)(?:^|\\n)(20\\d{2}) FOMC Meetings\\b", text))
-    selected: tuple[int, str] | None = None
-    for index, match in enumerate(sections):
-        year = int(match.group(1))
-        if year >= current_date.year:
-            end = sections[index + 1].start() if index + 1 < len(sections) else len(text)
-            selected = (year, text[match.end():end])
-            break
-    if selected is None:
+    # Parse all current/future year sections so late-year updates retain
+    # any remaining current-year dates as well as the next year's schedule.
+    sections = list(re.finditer(r"(?m)(?:^|\n)(20\d{2}) FOMC Meetings\b", text))
+    if not sections:
         raise FederalReserveCalendarError("CURRENT_YEAR_SECTION_MISSING")
 
-    year, section = selected
     update_match = re.search(
-        r"Last Update:\\s*([A-Za-z]+\\s+\\d{1,2},\\s+\\d{4})", text
+        r"Last Update:\s*([A-Za-z]+\s+\d{1,2},\s+\d{4})", text
     )
     if update_match is None:
         raise FederalReserveCalendarError("SOURCE_UPDATE_DATE_MISSING")
@@ -144,41 +137,54 @@ def parse_fomc_calendar(payload: bytes, *, now_utc: int,
         diagnostics.append("SOURCE_UPDATE_DATE_STALE")
 
     month_pattern = "|".join(MONTHS)
-    entries = list(re.finditer(
-        rf"(?i)\\b({month_pattern})\\s+(\\d{{1,2}})\\s*[-–]\\s*(\\d{{1,2}})\\b",
-        section,
-    ))
     meetings: list[FOMCMeetingWindow] = []
     seen: set[tuple[int, int, int, int]] = set()
-    for match in entries:
-        month = MONTHS[match.group(1).casefold()]
-        first_day, last_day = int(match.group(2)), int(match.group(3))
-        try:
-            start_date = date(year, month, first_day)
-            end_date = date(year, month, last_day)
-        except ValueError as exc:
-            raise FederalReserveCalendarError("INVALID_MEETING_DATE") from exc
-        if end_date < start_date:
-            raise FederalReserveCalendarError("INVALID_MEETING_RANGE")
-        if (end_date - start_date).days > 7:
-            raise FederalReserveCalendarError("MEETING_RANGE_TOO_LONG")
-        if end_date < current_date or (start_date - current_date).days > horizon_days:
+    for section_index, section_match in enumerate(sections):
+        year = int(section_match.group(1))
+        if year < current_date.year:
             continue
-        key = (year, month, first_day, last_day)
-        if key in seen:
-            continue
-        seen.add(key)
-        following_text = section[match.end():]
-        next_month = re.search(rf"(?i)\\b(?:{month_pattern})\\s+\\d{{1,2}}\\s*[-–]", following_text)
-        annotation = following_text[:next_month.start()] if next_month else following_text[:180]
-        meeting_type = (
-            "STRATEGY_ONLY" if re.search(r"Monetary Policy Strategy Meeting", annotation, re.I)
-            else "POLICY_MEETING"
+        section_end = (
+            sections[section_index + 1].start()
+            if section_index + 1 < len(sections) else len(text)
         )
-        meetings.append(FOMCMeetingWindow(
-            year=year, month=month, start_date=start_date, end_date=end_date,
-            meeting_type=meeting_type,
+        section = text[section_match.end():section_end]
+        entries = list(re.finditer(
+            rf"(?i)\b({month_pattern})\s+(\d{{1,2}})\s*[-–]\s*(\d{{1,2}})\b",
+            section,
         ))
+        for match in entries:
+            month = MONTHS[match.group(1).casefold()]
+            first_day, last_day = int(match.group(2)), int(match.group(3))
+            try:
+                start_date = date(year, month, first_day)
+                end_date = date(year, month, last_day)
+            except ValueError as exc:
+                raise FederalReserveCalendarError("INVALID_MEETING_DATE") from exc
+            if end_date < start_date:
+                raise FederalReserveCalendarError("INVALID_MEETING_RANGE")
+            if (end_date - start_date).days > 7:
+                raise FederalReserveCalendarError("MEETING_RANGE_TOO_LONG")
+            if end_date < current_date or (start_date - current_date).days > horizon_days:
+                continue
+            key = (year, month, first_day, last_day)
+            if key in seen:
+                continue
+            seen.add(key)
+            following_text = section[match.end():]
+            next_month = re.search(
+                rf"(?i)\b(?:{month_pattern})\s+\d{{1,2}}\s*[-–]",
+                following_text,
+            )
+            annotation = following_text[:next_month.start()] if next_month else following_text[:180]
+            meeting_type = (
+                "STRATEGY_ONLY" if re.search(
+                    r"Monetary Policy Strategy Meeting", annotation, re.I
+                ) else "POLICY_MEETING"
+            )
+            meetings.append(FOMCMeetingWindow(
+                year=year, month=month, start_date=start_date, end_date=end_date,
+                meeting_type=meeting_type,
+            ))
 
     if not meetings:
         diagnostics.append("NO_UPCOMING_MEETING_WINDOWS_IN_HORIZON")
