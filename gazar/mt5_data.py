@@ -1201,6 +1201,9 @@ def collect_research_market_data(
             raise TypeError("Research provider must return ResearchCandleBatch")
         source_report = batch.quality
         source_provenance = batch.provenance
+        if (source_report.symbol != requested_symbol
+                or source_report.timeframe != timeframe):
+            raise ValueError("Research quality report does not match requested symbol/timeframe")
         if source_provenance.timeframe != timeframe:
             raise ValueError("Research provenance timeframe does not match request")
         if source_provenance.retrieved_at_utc > cutoff:
