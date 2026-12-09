@@ -107,3 +107,12 @@ Wait for a genuine fresh broker-derived candidate with aligned multi-timeframe e
 - XAUS usage rights and independent XAUUSD-to-XAUUSDm mapping remain unverified; no XAUS candidate may enter strategy analysis until those gates pass.
 - Event intelligence, actual multi-timeframe independent OHLC source, strategy certification, staged slippage verification, and full broker lifecycle evidence remain outstanding.
 - No autonomous demo execution is authorized until every preflight gate and exact owner approval passes. Live trading remains disabled.
+
+
+## Android / Exness API compatibility finding — 2026-12-09
+
+- Added `docs/ANDROID_EXNESS_BRIDGE_SETUP.md` and a warning in the mobile bridge UI: Exness Help Center states standard MetaTrader accounts cannot connect to Exness API. The optional Trader API Worker must not be presented as a connector for a standard MT5 demo account.
+- For a standard MT5 demo account, native Windows MT5 terminal integration remains the broker account/execution route. Android MT5 does not host the Windows Python bridge or EA.
+- Worker health now reports only booleans for owner-auth and Exness API runtime configuration presence; it never returns secret values. The mobile UI explains incomplete server-side setup without exposing secret identifiers.
+- Latest Android bridge safety workflow on commit f56e8cc passed. Python full suite for that code commit was pending at the time of this checkpoint. Docs commit fd724e3 follows.
+- Never place Exness private keys or owner token in GitHub source, mobile browser storage, ChatGPT, issues or screenshots. GitHub deployment secrets and Cloudflare Worker runtime secrets are distinct.
