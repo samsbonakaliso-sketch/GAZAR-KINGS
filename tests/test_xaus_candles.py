@@ -23,7 +23,7 @@ class XausChartCandidateProviderTests(unittest.TestCase):
         return XausChartCandidateProvider(fetch_bytes=lambda url, timeout: encoded)
 
     def test_returns_reference_only_candidate_and_never_claims_volume_or_rights(self):
-        result = self.provider(self.make_payload()).fetch_closed_candles("M5", now_utc=self.NOW)
+        result = self.provider(self.make_payload()).fetch_candidate_candles("M5", now_utc=self.NOW)
         self.assertEqual(result.symbol, "XAUUSD")
         self.assertEqual(result.timeframe, "M5")
         self.assertEqual(len(result.candles), 1)
