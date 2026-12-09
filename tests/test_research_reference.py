@@ -78,5 +78,50 @@ class XausSpotReferenceProviderTests(unittest.TestCase):
             XausSpotReferenceProvider(max_age_seconds=0)
 
 
+    def test_broker_alignment_is_diagnostic_and_requires_explicit_mapping(self):
+        from gazar.execution_intelligence import QuoteSnapshot
+        from gazar.research_reference import assess_xaus_broker_alignment
+
+        reference = self.provider(self.payload()).fetch(now_utc=self.NOW)
+        quote = QuoteSnapshot(bid=4200.20, ask=4200.30,
+                              timestamp=self.NOW.timestamp())
+        rejected = assess_xaus_broker_alignment(
+            reference, broker_symbol="XAUUSDm", symbol_mapping_verified=False,
+            broker_quote=quote, now_utc=int(self.NOW.timestamp()),
+            max_deviation_bps=5,
+        )
+        self.assertFalse(rejected.aligned)
+        self.assertTrue(any("mapping" in item.lower() for item in rejected.vetoes))
+
+        accepted = assess_xaus_broker_alignment(
+            reference, broker_symbol="XAUUSDm", symbol_mapping_verified=True,
+            broker_quote=quote, now_utc=int(self.NOW.timestamp()),
+            max_deviation_bps=5,
+        )
+        self.assertTrue(accepted.aligned, accepted.vetoes)
+        self.assertTrue(any("authoritative" in item.lower() for item in accepted.reasons))
+        self.assertEqual(reference.usage_rights_status, "UNVERIFIED")
+
+    def test_broker_alignment_rejects_divergence_and_stale_reference(self):
+        from gazar.execution_intelligence import QuoteSnapshot
+        from gazar.research_reference import assess_xaus_broker_alignment
+
+        reference = self.provider(self.payload()).fetch(now_utc=self.NOW)
+        quote = QuoteSnapshot(bid=4300.0, ask=4300.1,
+                              timestamp=self.NOW.timestamp())
+        divergent = assess_xaus_broker_alignment(
+            reference, broker_symbol="XAUUSDm", symbol_mapping_verified=True,
+            broker_quote=quote, now_utc=int(self.NOW.timestamp()),
+            max_deviation_bps=5,
+        )
+        self.assertFalse(divergent.aligned)
+        stale = assess_xaus_broker_alignment(
+            reference, broker_symbol="XAUUSDm", symbol_mapping_verified=True,
+            broker_quote=QuoteSnapshot(4200.20, 4200.30, self.NOW.timestamp()),
+            now_utc=int(self.NOW.timestamp()) + 500, max_age_seconds=120,
+        )
+        self.assertFalse(stale.aligned)
+
+
 if __name__ == "__main__":
     unittest.main()
