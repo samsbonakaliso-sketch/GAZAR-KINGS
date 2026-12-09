@@ -13,6 +13,12 @@ import math
 from typing import Callable
 from urllib.request import Request, urlopen
 
+from .execution_intelligence import (
+    QuoteSnapshot,
+    ResearchQuoteAlignment,
+    assess_research_quote_alignment,
+)
+
 
 SPOT_URL = "https://xaus.com/api/v1/spot?compact=1"
 DOCS_URL = "https://xaus.com/api/"
@@ -138,3 +144,35 @@ class XausSpotReferenceProvider:
             terms_reference=TERMS_URL,
             usage_rights_status="UNVERIFIED",
         )
+
+
+def assess_xaus_broker_alignment(
+    reference: ResearchPriceReference,
+    *,
+    broker_symbol: str,
+    symbol_mapping_verified: bool,
+    broker_quote: QuoteSnapshot,
+    now_utc: int,
+    max_age_seconds: float = 120.0,
+    max_deviation_bps: float = 25.0,
+) -> ResearchQuoteAlignment:
+    """Cross-check XAUS MID against a broker quote without authorizing execution.
+
+    The caller must provide an independently verified instrument mapping.
+    This diagnostic comparison does not make XAUS usage rights verified and
+    never promotes its indicative price into an executable quote or signal.
+    """
+    if not isinstance(reference, ResearchPriceReference):
+        raise TypeError("reference must be a ResearchPriceReference")
+    return assess_research_quote_alignment(
+        research_instrument=reference.instrument,
+        broker_symbol=broker_symbol,
+        symbol_mapping_verified=symbol_mapping_verified,
+        price_type=reference.price_type,
+        research_price=reference.price,
+        research_as_of=float(reference.source_as_of_utc),
+        broker_quote=broker_quote,
+        now=float(now_utc),
+        max_age_seconds=max_age_seconds,
+        max_deviation_bps=max_deviation_bps,
+    )
