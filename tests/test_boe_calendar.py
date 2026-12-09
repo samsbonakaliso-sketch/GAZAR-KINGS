@@ -13,7 +13,7 @@ NOW = int(datetime(2026, 12, 9, 12, tzinfo=timezone.utc).timestamp())
 
 
 def page(*, updated="21 September 2026", rows=None):
-    rows = rows or """
+    if rows is None:\n        rows = """
       <tr><td>Thursday 17 December</td><td>December MPC Summary and minutes</td></tr>
       <tr><td>Thursday 4 February</td><td>February MPC Summary and minutes and February Monetary Policy Report</td></tr>
       <tr><td>Thursday 18 March</td><td>March MPC Summary and minutes</td></tr>
