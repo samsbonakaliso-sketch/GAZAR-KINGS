@@ -105,7 +105,7 @@ class XausChartCandidateProvider:
         self.timeout_seconds = float(timeout_seconds)
         self.max_response_age_seconds = max_response_age_seconds
 
-    def fetch_closed_candles(
+    def fetch_candidate_candles(
         self, timeframe: str, *, now_utc: datetime | None = None,
     ) -> XausCandleCandidate:
         if timeframe not in {*_INTERVALS, "H4"}:
