@@ -75,7 +75,7 @@ class MT5DataTests(unittest.TestCase):
             self.assertFalse(isinstance(provider, ExecutionQuoteProvider))
             snapshot = collect_research_market_data(
                 provider, CandleStore(Path(td) / "research.db"),
-                symbol="XAUUSD", bars=100, now=2_000_000_000,
+                symbol="XAUUSD", bars=100, now=1_780_000_000,
             )
 
             self.assertEqual(snapshot.symbol, "XAUUSD")
@@ -86,7 +86,7 @@ class MT5DataTests(unittest.TestCase):
                 self.assertEqual(len(snapshot.candles[timeframe]), 1)
                 self.assertEqual(
                     snapshot.candles[timeframe][0].time,
-                    2_000_000_000 - 2 * TIMEFRAME_SECONDS[timeframe],
+                    1_780_000_000 - 2 * TIMEFRAME_SECONDS[timeframe],
                 )
                 self.assertIn(
                     "UPSTREAM_FORMING_BAR_REJECTED",
