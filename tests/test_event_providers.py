@@ -427,8 +427,16 @@ def test_gdelt_rate_limit_exhaustion_degrades_news_lane_not_macro_calendar(monke
 
     delays = []
 
+    payloads = provider_payloads()
+
     def http_get(url, _timeout, max_retries=3, stats=None):
-        return b"429 rate limit exceeded"
+        if "api.tradingeconomics.com" in url:
+            return payloads[3]
+        if "api.gdeltproject.org" in url:
+            return b"429 rate limit exceeded"
+        if "gdacs.org" in url:
+            return payloads[0]
+        return payloads[1]
 
     monkeypatch.setattr(module, "_sleep", delays.append)
     snapshot = fetch_event_intelligence(
