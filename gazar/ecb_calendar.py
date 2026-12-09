@@ -66,17 +66,17 @@ class _VisibleText(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag.lower() in self._BLOCKS:
-            self.parts.append("\\n")
+            self.parts.append("\n")
 
     def handle_endtag(self, tag: str) -> None:
         if tag.lower() in self._BLOCKS:
-            self.parts.append("\\n")
+            self.parts.append("\n")
 
     def handle_data(self, data: str) -> None:
         self.parts.append(data)
 
     def get_text(self) -> str:
-        return re.sub(r"[ \\t\\r\\f\\v]+", " ", "".join(self.parts)).strip()
+        return re.sub(r"[ \t\r\f\v]+", " ", "".join(self.parts)).strip()
 
 
 def _extract_text(payload: bytes) -> str:
@@ -104,7 +104,7 @@ def parse_ecb_calendar(payload: bytes, *, now_utc: int,
     if isinstance(horizon_days, bool) or not isinstance(horizon_days, int) or not 1 <= horizon_days <= 1095:
         raise ValueError("horizon_days must be between 1 and 1095")
     text = _extract_text(payload)
-    if "Schedules for the meetings of the Governing Council" not in text:
+    if "schedules for the meetings of the governing council" not in text.casefold():
         raise EBCCalendarError("UNRECOGNIZED_OFFICIAL_PAGE")
     try:
         local_zone = ZoneInfo(ECB_TIMEZONE)
@@ -116,9 +116,9 @@ def parse_ecb_calendar(payload: bytes, *, now_utc: int,
     # The source renders dates as DD/MM/YYYY and identifies policy decision
     # days by the exact "Day 2), followed by press conference" description.
     event_pattern = re.compile(
-        r"(\\d{2})/(\\d{2})/(20\\d{2})\\s+"
-        r"Governing Council of the ECB:\\s*monetary policy meeting[^\\n]{0,180}"
-        r"\\(Day 2\\), followed by press conference",
+        r"(\d{2})/(\d{2})/(20\d{2})\s+"
+        r"Governing Council of the ECB:\s*monetary policy meeting[^\n]{0,180}"
+        r"\(Day 2\), followed by press conference",
         re.I,
     )
     decisions: list[ECBPolicyDecision] = []
