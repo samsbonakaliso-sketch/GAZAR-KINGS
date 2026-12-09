@@ -59,11 +59,19 @@ def provider_payloads(*, usgs_generated=NOW, gdelt_articles=None):
         "Importance": 3,
         "URL": "https://calendar.test/cpi",
     }]).encode()
-    return gdacs, usgs, gdelt, calendar
+    bls = (
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"
+        "BEGIN:VEVENT\r\nUID:bls-cpi-1\r\n"
+        "SUMMARY:Consumer Price Index\r\n"
+        f"DTSTAMP:{datetime.fromtimestamp(NOW, timezone.utc).strftime('%Y%m%dT%H%M%SZ')}\r\n"
+        f"DTSTART:{datetime.fromtimestamp(NOW + 600, timezone.utc).strftime('%Y%m%dT%H%M%SZ')}\r\n"
+        "END:VEVENT\r\nEND:VCALENDAR\r\n"
+    ).encode()
+    return gdacs, usgs, gdelt, calendar, bls
 
 
 def get_mock(payloads, *, usgs_generated=NOW):
-    gdacs, usgs, gdelt, calendar = payloads
+    gdacs, usgs, gdelt, calendar, bls = payloads
 
     def http_get(url, timeout, max_retries=3):
         # GDELT uses a longer timeout (max of config timeout and 15s)
@@ -81,6 +89,8 @@ def get_mock(payloads, *, usgs_generated=NOW):
         if parsed.netloc == "api.tradingeconomics.com":
             assert "c=test-secret" in parsed.query
             return calendar
+        if parsed.netloc == "www.bls.gov":
+            return bls
         raise AssertionError(f"Unexpected provider host: {parsed.netloc}")
 
     return http_get
@@ -106,6 +116,8 @@ def test_fetches_and_normalizes_all_provider_families():
     assert economic.affected_tags == ("USD",)
     assert by_source["GDACS"].verification_status.startswith("OFFICIAL_ALERT")
     assert by_source["USGS"].event_type == "NATURAL_DISASTER"
+    assert by_source["BLS_OFFICIAL"].verification_status == "OFFICIAL_SCHEDULED_RELEASE_US_BLS"
+    assert snapshot.diagnostics["coverage_lanes"]["official_us_bls_supplement"]["status"] == "READY"
     headline = by_source["GDELT_UNVERIFIED_MEDIA_REPORT"]
     assert headline.verification_status == "UNVERIFIED_MEDIA_REPORT_NOT_CONFIRMED_FACT"
     assert headline.uncertainty_score == 0.9
@@ -333,11 +345,12 @@ def test_real_transport_cache_is_fallback_only_and_never_marked_ready(monkeypatc
     import gazar.event_providers as module
 
     payloads = provider_payloads()
-    gdacs, usgs, gdelt, calendar = payloads
+    gdacs, usgs, gdelt, calendar, bls = payloads
     host_payloads = {
         "www.gdacs.org": gdacs,
         "earthquake.usgs.gov": usgs,
         "api.gdeltproject.org": gdelt,
+        "www.bls.gov": bls,
         "api.tradingeconomics.com": calendar,
     }
     state = {"fail_gdelt": False}
@@ -422,13 +435,21 @@ def test_gdelt_429_retry_respects_five_second_minimum_interval(monkeypatch):
     assert "HTTP_429" in snapshot.diagnostics["provider_health"]["gdelt"]["diagnostics"]
 
 
-def test_gdelt_rate_limit_exhaustion_stays_degraded_and_critical(monkeypatch):
+def test_gdelt_rate_limit_exhaustion_degrades_news_lane_not_macro_calendar(monkeypatch):
     import gazar.event_providers as module
 
     delays = []
 
+    payloads = provider_payloads()
+
     def http_get(url, _timeout, max_retries=3, stats=None):
-        return b"429 rate limit exceeded"
+        if "api.tradingeconomics.com" in url:
+            return payloads[3]
+        if "api.gdeltproject.org" in url:
+            return b"429 rate limit exceeded"
+        if "gdacs.org" in url:
+            return payloads[0]
+        return payloads[1]
 
     monkeypatch.setattr(module, "_sleep", delays.append)
     snapshot = fetch_event_intelligence(
@@ -447,10 +468,12 @@ def test_gdelt_rate_limit_exhaustion_stays_degraded_and_critical(monkeypatch):
     assert snapshot.providers["gdelt"].error_code == "HTTP_429"
     assert snapshot.providers["gdelt"].event_count == 0
     assert all(delay >= 5.0 for delay in delays)
-    assert any(
-        item.startswith("gdelt: DEGRADED (HTTP_429)")
+    assert not any(
+        item.startswith("gdelt:")
         for item in critical_coverage_blockers(snapshot)
     )
+    assert snapshot.diagnostics["coverage_lanes"]["geopolitical_news"]["status"] == "DEGRADED"
+    assert snapshot.diagnostics["coverage_lanes"]["scheduled_economic_calendar"]["status"] == "READY"
 
 
 def test_blank_trading_economics_key_is_not_configured(monkeypatch):
@@ -477,6 +500,15 @@ def test_blank_trading_economics_key_is_not_configured(monkeypatch):
     assert status.status == "NOT_CONFIGURED"
     assert status.error_code == "API_KEY_MISSING"
     assert not any("api.tradingeconomics.com" in url for url in calls)
+    assert any(
+        item.startswith("trading_economics: NOT_CONFIGURED")
+        for item in critical_coverage_blockers(snapshot)
+    )
+    assert not any(
+        item.startswith("gdelt:")
+        for item in critical_coverage_blockers(snapshot)
+    )
+    assert snapshot.diagnostics["coverage_lanes"]["scheduled_economic_calendar"]["status"] == "DEGRADED"
 
 
 def test_deduplication_uses_normalized_headline_and_keeps_more_reliable_source():

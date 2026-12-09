@@ -18,7 +18,7 @@ section{margin-top:16px}h3{font-size:13px;letter-spacing:1.2px;color:var(--gold)
 <header><div class="mark">G</div><div><h1>GAZAR KING</h1><div class="tag">ADAPT. ENDURE. CONQUER.</div></div><div class="pill">ANDROID COMPANION</div></header>
 <main>
 <div class="hero"><div class="eyebrow">MOBILE COMMAND CENTRE</div><h2>Stay in control.</h2><p>This companion now loads the project's recorded readiness snapshot. It is not connected to the Windows trading engine or broker.</p><div class="status"><i class="dot"></i><span id="overall">LOADING RECORDED STATUS…</span></div></div>
-<div class="warning" id="snapshotWarning">Historical evidence only. No live quotes, account balances or trading signals are provided. Use the independent broker bridge below for a fresh authenticated account check.</div>
+<div class="warning" id="snapshotWarning">Historical evidence only. No live quotes, account balances or trading signals are provided. The optional Exness API connector below does not support standard MT5 accounts. This snapshot contains no live broker or calendar connection.</div>
 <section class="card" id="bridgePanel"></section>
 <div class="grid">
 <div class="card"><div class="k">LAST RECORDED BROKER</div><div class="v" id="broker">—</div><div class="s" id="brokerSub">Loading evidence…</div></div>
@@ -37,6 +37,7 @@ section{margin-top:16px}h3{font-size:13px;letter-spacing:1.2px;color:var(--gold)
 <div class="row"><span>Recorded provider status</span><b class="blocked" id="events">—</b></div>
 <div class="row"><span>Trading Economics</span><b id="te">—</b></div>
 <div class="row"><span>GDELT</span><b id="gdelt">—</b></div>
+<div class="row"><span>BLS official US calendar</span><b id="bls">NOT IN MOBILE SNAPSHOT</b></div>
 </section>
 <section class="card"><h3>OPEN READINESS BLOCKERS</h3><div id="blockers" class="note">Loading recorded blockers…</div></section>
 <section class="card"><h3>SAFETY BOUNDARY</h3>
@@ -52,7 +53,7 @@ section{margin-top:16px}h3{font-size:13px;letter-spacing:1.2px;color:var(--gold)
 <div class="row"><span>Eligible Exness API credentials</span><b class="blocked">REQUIRED</b></div>
 <div class="row"><span>Trading API permission</span><b class="blocked">READ-ONLY</b></div>
 <div class="row"><span>Android owner authentication</span><b class="blocked">REQUIRED</b></div>
-<p class="note">This independent route does not need the Lenovo laptop or an MT5 terminal. GitHub Pages hosts the phone interface; Cloudflare Worker signs Exness requests securely. The phone app remains read-only.</p></section>
+<p class="note">Important: this connector is only for an Exness account explicitly eligible for the separate Exness Trader API. Standard Exness MT4/MT5 accounts, including your normal MT5 demo, cannot use this API. It does not connect to MT5 or execute trades. Your standard MT5 demo still needs the Windows MT5 terminal bridge or a separately hosted MT5 terminal connector; neither is currently connected to this phone app.</p></section>
 <p class="note" id="sourceNote">Source evidence and its date will be shown here.</p>
 </main>
 <footer>GAZAR KING · MOBILE COMPANION · SAFE MODE</footer>

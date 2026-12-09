@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import math
 import sqlite3
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Mapping, Protocol, runtime_checkable
 
 TIMEFRAME_SECONDS = {"M1": 60, "M5": 300, "M15": 900, "M30": 1800, "H1": 3600, "H4": 14400, "D1": 86400}
 MT5_TIMEFRAME_NAMES = {"M1": "TIMEFRAME_M1", "M5": "TIMEFRAME_M5", "M15": "TIMEFRAME_M15", "M30": "TIMEFRAME_M30", "H1": "TIMEFRAME_H1", "H4": "TIMEFRAME_H4", "D1": "TIMEFRAME_D1"}
@@ -82,6 +82,92 @@ class MarketDataSnapshot:
     synchronization: dict[str, Any]
     symbol_resolution: dict[str, Any] | None = None
     refresh_diagnostics: tuple[dict[str, Any], ...] = ()
+
+
+@dataclass(frozen=True)
+class ResearchCandleProvenance:
+    """Auditable identity and timing metadata supplied by a research data source."""
+    provider: str
+    instrument: str
+    timeframe: str
+    source_as_of_utc: int
+    retrieved_at_utc: int
+    source_reference: str
+    license_reference: str
+    license_status: str
+    price_type: str
+    units: str
+    symbol_mapping: str
+    timezone: str = "UTC"
+    closed: bool = True
+
+    def __post_init__(self) -> None:
+        required = (
+            self.provider, self.instrument, self.timeframe, self.source_reference,
+            self.license_reference, self.license_status, self.price_type,
+            self.units, self.symbol_mapping, self.timezone,
+        )
+        if any(not isinstance(value, str) or not value.strip() for value in required):
+            raise ValueError("Research candle provenance fields must be non-empty")
+        for name in ("source_as_of_utc", "retrieved_at_utc"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ValueError(f"{name} must be a positive UTC Unix timestamp")
+        if self.source_as_of_utc > self.retrieved_at_utc:
+            raise ValueError("Source timestamp cannot be later than retrieval timestamp")
+        if self.license_status not in {
+            "VERIFIED_PERSONAL_USE", "VERIFIED_COMMERCIAL_USE",
+            "UNVERIFIED", "PROHIBITED",
+        }:
+            raise ValueError("Research provenance license status is unsupported")
+        if self.license_status in {"UNVERIFIED", "PROHIBITED"}:
+            raise ValueError("Research data cannot be admitted without verified usage rights")
+        if self.timeframe not in TIMEFRAME_SECONDS:
+            raise ValueError("Research provenance timeframe is unsupported")
+        if self.timezone != "UTC" or self.closed is not True:
+            raise ValueError("Research candle timestamps must be UTC and candles closed")
+
+
+@dataclass(frozen=True)
+class ResearchCandleBatch:
+    candles: tuple[Candle, ...]
+    quality: DataQuality
+    provenance: ResearchCandleProvenance
+
+
+@dataclass(frozen=True)
+class ResearchMarketDataSnapshot:
+    """Broker-independent closed-candle snapshot; deliberately contains no quote."""
+    symbol: str
+    candles: dict[str, list[Candle]]
+    quality: dict[str, DataQuality]
+    synchronization: dict[str, Any]
+    provenance: dict[str, ResearchCandleProvenance]
+
+
+@runtime_checkable
+class ResearchCandleProvider(Protocol):
+    """Independent research-data contract; does not require a broker quote/account."""
+    def fetch_closed_candles(
+        self, symbol: str, timeframe: str, count: int = 500,
+        now: int | None = None,
+    ) -> ResearchCandleBatch:
+        ...
+
+
+@runtime_checkable
+class ExecutionQuoteProvider(Protocol):
+    """Execution-venue quote/specification contract, separate from research prices."""
+    def fetch_symbol_snapshot(
+        self, symbol: str, captured_at: int | None = None,
+    ) -> SymbolSnapshot:
+        ...
+
+
+@runtime_checkable
+class MarketDataProvider(ResearchCandleProvider, ExecutionQuoteProvider, Protocol):
+    """Legacy composite contract retained for existing MT5 collection callers."""
+    pass
 
 
 class MT5DiagnosticsError(RuntimeError):
@@ -944,7 +1030,7 @@ class MT5ReadOnlyClient:
             tick_time, tick_age)
 
 
-def collect_closed_market_data(client: MT5ReadOnlyClient, store: CandleStore, *,
+def collect_closed_market_data(client: MarketDataProvider, store: CandleStore, *,
                                symbol: str, bars: int = 300,
                                now: int | None = None,
                                storage_symbol: str | None = None,
@@ -1087,3 +1173,78 @@ def collect_closed_market_data(client: MT5ReadOnlyClient, store: CandleStore, *,
         resolved_symbol, series, quality, symbol_snapshot, synchronization,
         resolution, tuple(refresh_diagnostics),
     )
+ 
+def collect_research_market_data(
+    provider: ResearchCandleProvider,
+    store: CandleStore,
+    *,
+    symbol: str,
+    bars: int = 500,
+    now: int | None = None,
+) -> ResearchMarketDataSnapshot:
+    """Collect broker-independent research candles without requesting a quote.
+
+    Provider output is revalidated locally, only fully closed candles are persisted,
+    and source quality failures remain failures. This snapshot is not sufficient for
+    execution authorization; the execution adapter must independently supply a
+    current venue quote and contract specifications.
+    """
+    if not isinstance(symbol, str) or not symbol.strip():
+        raise ValueError("symbol must be non-empty")
+    if isinstance(bars, bool) or not isinstance(bars, int) or bars < 2:
+        raise ValueError("bars must be an integer >= 2")
+    if not isinstance(provider, ResearchCandleProvider):
+        raise TypeError("provider must implement ResearchCandleProvider")
+
+    requested_symbol = symbol.strip()
+    cutoff = int(
+        now if now is not None else datetime.now(timezone.utc).timestamp()
+    )
+    series: dict[str, list[Candle]] = {}
+    quality: dict[str, DataQuality] = {}
+    provenance: dict[str, ResearchCandleProvenance] = {}
+    for timeframe in REQUIRED_TIMEFRAMES:
+        batch = provider.fetch_closed_candles(
+            requested_symbol, timeframe, bars, now=cutoff,
+        )
+        if not isinstance(batch, ResearchCandleBatch):
+            raise TypeError("Research provider must return ResearchCandleBatch")
+        source_report = batch.quality
+        source_provenance = batch.provenance
+        if (source_report.symbol != requested_symbol
+                or source_report.timeframe != timeframe):
+            raise ValueError("Research quality report does not match requested symbol/timeframe")
+        if source_provenance.timeframe != timeframe:
+            raise ValueError("Research provenance timeframe does not match request")
+        if source_provenance.retrieved_at_utc > cutoff:
+            raise ValueError("Research data retrieval timestamp is after collection cutoff")
+        if source_provenance.source_as_of_utc > cutoff:
+            raise ValueError("Research source timestamp is after collection cutoff")
+        normalized, normalized_report = normalize_rates(
+            (candle.to_dict() for candle in batch.candles),
+            symbol=requested_symbol,
+            timeframe=timeframe,
+            now=cutoff,
+        )
+        warnings = tuple(dict.fromkeys(
+            (*normalized_report.warnings, *source_report.warnings)
+        ))
+        report = replace(
+            normalized_report,
+            valid=bool(normalized_report.valid and source_report.valid),
+            received=source_report.received,
+            rejected=max(normalized_report.rejected, source_report.rejected),
+            warnings=warnings,
+        )
+        series[timeframe] = normalized
+        quality[timeframe] = report
+        provenance[timeframe] = source_provenance
+        store.save(requested_symbol, timeframe, normalized)
+
+    synchronization = synchronize_timeframes(
+        series, symbol=requested_symbol, cutoff=cutoff,
+    )
+    return ResearchMarketDataSnapshot(
+        requested_symbol, series, quality, synchronization, provenance,
+    )
+

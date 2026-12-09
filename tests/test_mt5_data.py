@@ -4,9 +4,9 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from gazar.mt5_data import (Candle, CandleStore, DataQuality, MT5ReadOnlyClient,
+from gazar.mt5_data import (Candle, CandleStore, DataQuality, ExecutionQuoteProvider, MarketDataProvider, MT5ReadOnlyClient, ResearchCandleProvider, ResearchCandleBatch, ResearchCandleProvenance,
     REQUIRED_TIMEFRAMES, TIMEFRAME_SECONDS, SymbolSnapshot, collect_closed_market_data,
-    normalize_rates, synchronize_timeframes, candle_close_time)
+    normalize_rates, synchronize_timeframes, candle_close_time, collect_research_market_data)
 
 
 class FakeMT5:
@@ -51,6 +51,118 @@ class FakeMT5:
 
 
 class MT5DataTests(unittest.TestCase):
+    def test_research_collection_needs_no_broker_quote_provider(self):
+        class IndependentResearchFeed:
+            def __init__(self):
+                self.calls = []
+
+            def fetch_closed_candles(self, symbol, timeframe, count=500, now=None):
+                self.calls.append((symbol, timeframe, count, now))
+                seconds = TIMEFRAME_SECONDS[timeframe]
+                candles = [
+                    Candle(now - 2 * seconds, 10, 12, 9, 11, 20),
+                    Candle(now + seconds, 11, 13, 10, 12, 25),
+                ]
+                report = DataQuality(
+                    True, symbol, timeframe, 2, 1, 1, 0, False, 0,
+                    ("UPSTREAM_FORMING_BAR_REJECTED",),
+                )
+                provenance = ResearchCandleProvenance(
+                    provider="fixture-independent-feed",
+                    instrument="XAUUSD",
+                    timeframe=timeframe,
+                    source_as_of_utc=now - seconds,
+                    retrieved_at_utc=now,
+                    source_reference="https://data.example.test/xauusd",
+                    license_reference="https://data.example.test/terms",
+                    license_status="VERIFIED_PERSONAL_USE",
+                    price_type="mid",
+                    units="USD_per_troy_ounce",
+                    symbol_mapping="XAUUSD->XAUUSD",
+                )
+                return ResearchCandleBatch(tuple(candles), report, provenance)
+
+        with tempfile.TemporaryDirectory() as td:
+            provider = IndependentResearchFeed()
+            self.assertIsInstance(provider, ResearchCandleProvider)
+            self.assertFalse(isinstance(provider, ExecutionQuoteProvider))
+            store = CandleStore(Path(td) / "research.db")
+            snapshot = collect_research_market_data(
+                provider, store,
+                symbol="XAUUSD", bars=100, now=1_780_000_000,
+            )
+
+            self.assertEqual(snapshot.symbol, "XAUUSD")
+            self.assertTrue(snapshot.synchronization["synchronized"])
+            self.assertNotIn("symbol_snapshot", snapshot.__dataclass_fields__)
+            self.assertEqual(snapshot.provenance["H1"].provider, "fixture-independent-feed")
+            self.assertEqual(snapshot.provenance["H1"].price_type, "mid")
+            self.assertEqual(len(provider.calls), len(REQUIRED_TIMEFRAMES))
+            for timeframe in REQUIRED_TIMEFRAMES:
+                self.assertEqual(len(snapshot.candles[timeframe]), 1)
+                self.assertEqual(
+                    snapshot.candles[timeframe][0].time,
+                    1_780_000_000 - 2 * TIMEFRAME_SECONDS[timeframe],
+                )
+                self.assertIn(
+                    "UPSTREAM_FORMING_BAR_REJECTED",
+                    snapshot.quality[timeframe].warnings,
+                )
+                self.assertEqual(snapshot.quality[timeframe].rejected, 1)
+                self.assertEqual(
+                    store.load("XAUUSD", timeframe),
+                    snapshot.candles[timeframe],
+                )
+
+    def test_research_provenance_rejects_unverified_usage_rights(self):
+        with self.assertRaisesRegex(ValueError, "verified usage rights"):
+            ResearchCandleProvenance(
+                provider="unverified-feed",
+                instrument="XAUUSD",
+                timeframe="M1",
+                source_as_of_utc=1_780_000_000,
+                retrieved_at_utc=1_780_000_001,
+                source_reference="https://data.example.test/xauusd",
+                license_reference="https://data.example.test/terms",
+                license_status="UNVERIFIED",
+                price_type="mid",
+                units="USD_per_troy_ounce",
+                symbol_mapping="XAUUSD->XAUUSD",
+            )
+
+    def test_research_collection_preserves_upstream_invalid_quality(self):
+        class InvalidResearchFeed:
+            def fetch_closed_candles(self, symbol, timeframe, count=500, now=None):
+                seconds = TIMEFRAME_SECONDS[timeframe]
+                candle = Candle(now - 2 * seconds, 10, 12, 9, 11, 20)
+                report = DataQuality(
+                    False, symbol, timeframe, 1, 1, 0, 0, False, 0,
+                    ("SOURCE_INTEGRITY_FAILURE",),
+                )
+                provenance = ResearchCandleProvenance(
+                    provider="fixture-independent-feed",
+                    instrument="XAUUSD",
+                    timeframe=timeframe,
+                    source_as_of_utc=now - seconds,
+                    retrieved_at_utc=now,
+                    source_reference="https://data.example.test/xauusd",
+                    license_reference="https://data.example.test/terms",
+                    license_status="VERIFIED_PERSONAL_USE",
+                    price_type="mid",
+                    units="USD_per_troy_ounce",
+                    symbol_mapping="XAUUSD->XAUUSD",
+                )
+                return ResearchCandleBatch((candle,), report, provenance)
+
+        with tempfile.TemporaryDirectory() as td:
+            snapshot = collect_research_market_data(
+                InvalidResearchFeed(), CandleStore(Path(td) / "research.db"),
+                symbol="XAUUSD", now=1_780_000_000,
+            )
+        for report in snapshot.quality.values():
+            self.assertFalse(report.valid)
+            self.assertIn("SOURCE_INTEGRITY_FAILURE", report.warnings)
+
     def test_shared_collection_uses_one_cutoff_and_persists_all_timeframes(self):
         class FakeCollector:
             def __init__(self): self.calls = []
@@ -67,6 +179,7 @@ class MT5DataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             store = CandleStore(Path(td) / "market.db")
             client = FakeCollector()
+            self.assertIsInstance(client, MarketDataProvider)
             snapshot = collect_closed_market_data(
                 client, store, symbol="XAUUSDm", bars=120, now=100_000,
             )

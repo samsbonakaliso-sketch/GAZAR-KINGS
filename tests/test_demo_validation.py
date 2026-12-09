@@ -64,7 +64,7 @@ class DemoValidationTests(unittest.TestCase):
         self.assertTrue(report.external_blockers)
         self.assertTrue(client.connected)  # caller owns supplied connection
 
-    def test_partial_provider_coverage_is_reported_without_fake_event_block(self):
+    def test_partial_provider_coverage_blocks_without_fake_active_event(self):
         providers = {
             "trading_economics": ProviderStatus(
                 "trading_economics", "NOT_CONFIGURED", 10_000_000, 0,
@@ -89,7 +89,8 @@ class DemoValidationTests(unittest.TestCase):
         self.assertEqual(report.status, "NOT_READY")
         risk = report.market_cycle["analysis"]["advanced_intelligence"]["event_risk"]
         self.assertEqual(risk["status"], "DEGRADED")
-        self.assertTrue(risk["trading_allowed"])
+        self.assertFalse(risk["trading_allowed"])
+        self.assertIn("Trading is blocked", risk["reasons"][0])
         self.assertFalse(risk["coverage_complete"])
         self.assertFalse(risk["active_event_window"])
         self.assertEqual(

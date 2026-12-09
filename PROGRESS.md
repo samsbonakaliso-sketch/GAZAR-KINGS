@@ -85,3 +85,46 @@ One integrated, fail-closed, autonomous EXNESS MT5 **DEMO-only** application on 
 
 ## Exact next task
 Wait for a genuine fresh broker-derived candidate with aligned multi-timeframe evidence, complete owner-approved staged slippage verification, and then submit only the exact displayed DEMO order after explicit owner approval. Never fabricate a candidate or submit any order automatically.
+
+
+## 2026-12-09 continuation — independent research and Android bridge safeguards
+
+- Latest branch head: cf457d43be7347b0af90224d6dfdb777dfa60c1a.
+- Latest Python CI: 583 passed, 36 subtests passed (run 48404559040).
+- Latest Android bridge safety workflow: passed (run 48404558947).
+- XAUS chart candles are exposed only as reference candidates, not as ResearchCandleProvider input; usage rights remain UNVERIFIED and admission remains BLOCKED. H4 is aggregated only from complete, contiguous, UTC-aligned H1 candles. Spot volume is unavailable and must not be interpreted as zero market activity.
+- Research MID / broker quote alignment requires explicit verified symbol mapping, freshness and divergence checks; broker bid/ask remains authoritative for execution.
+- Exness read-only Worker now preserves legitimate zero account values and rejects account identity mismatch.
+- Mobile Pages deployment validation checks Worker hostname against Wrangler configuration and exact allowed origin.
+- Cloudflare deployment workflow includes a post-deploy read-only health assertion.
+- No Cloudflare deployment or GitHub Pages deployment has been performed from this draft branch. PR #8 remains draft/unmerged; main unchanged.
+- No Exness API secrets or owner token have been read, copied or exposed. No broker orders were sent.
+
+## Remaining blockers — do not bypass
+- A successful Worker health check only verifies the public read-only health route; it does not prove Exness API authentication or current account connectivity.
+- Cloudflare deployment secrets and Exness API secrets must exist as server-side Cloudflare Worker secrets. Their presence/validity has not been verified from this branch.
+- Actual Android-to-Worker account connection must be verified using the owner's token locally; token must never be pasted into chat or committed.
+- XAUS usage rights and independent XAUUSD-to-XAUUSDm mapping remain unverified; no XAUS candidate may enter strategy analysis until those gates pass.
+- Event intelligence, actual multi-timeframe independent OHLC source, strategy certification, staged slippage verification, and full broker lifecycle evidence remain outstanding.
+- No autonomous demo execution is authorized until every preflight gate and exact owner approval passes. Live trading remains disabled.
+
+
+## Android / Exness API compatibility finding — 2026-12-09
+
+- Added `docs/ANDROID_EXNESS_BRIDGE_SETUP.md` and a warning in the mobile bridge UI: Exness Help Center states standard MetaTrader accounts cannot connect to Exness API. The optional Trader API Worker must not be presented as a connector for a standard MT5 demo account.
+- For a standard MT5 demo account, native Windows MT5 terminal integration remains the broker account/execution route. Android MT5 does not host the Windows Python bridge or EA.
+- Worker health now reports only booleans for owner-auth and Exness API runtime configuration presence; it never returns secret values. The mobile UI explains incomplete server-side setup without exposing secret identifiers.
+- Latest branch head 30cd9527ef649894ce5c3d62badf9625da535cfb passed Python CI: 585 passed, 36 subtests; Android bridge safety checks passed (run 48405358972).
+- Never place Exness private keys or owner token in GitHub source, mobile browser storage, ChatGPT, issues or screenshots. GitHub deployment secrets and Cloudflare Worker runtime secrets are distinct.
+
+- PR #8 current head is CI-green but remains draft/unmerged. No Cloudflare or Pages deployment has been made from the branch; do not claim mobile account connectivity until deployed and authenticated.
+
+
+## Event intelligence coverage correction — 2026-12-09
+
+- Split event provider health into explicit lanes: scheduled economic calendar (Trading Economics only at present), geopolitical news (GDELT), and natural-disaster alerts (GDACS + USGS).
+- GDELT is no longer classified as a scheduled macroeconomic calendar provider. A GDELT outage cannot masquerade as an economic-calendar outage, and GDELT health cannot satisfy the economic-calendar requirement.
+- Corrected a safety gap in `assess_event_risk`: an incomplete/degraded event feed previously reported `trading_allowed=True` when no currently active event was found. It now blocks trading when coverage is incomplete; an empty partial feed is not proof that no high-impact release is scheduled.
+- Active high-impact events continue to block regardless of provider coverage state.
+- No new calendar source has been admitted yet. FRED release-date API requires an API key and its documentation warns that release dates reflect publisher schedules and may not coincide with FRED data availability. No Finance Calendar free-tier integration is proposed.
+- All provider data remains read-only; no broker execution paths were changed.

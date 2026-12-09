@@ -2,8 +2,8 @@
   const host = document.getElementById("bridgePanel");
   if (!host) return;
   host.innerHTML = `
-    <h3>INDEPENDENT BROKER BRIDGE</h3>
-    <p class="note">Secure server-side Exness API connection. Credentials stay on the bridge server; this phone sends only your owner access token. Read-only mode.</p>
+    <h3>OPTIONAL EXNESS TRADER API — NOT MT5</h3>
+    <p class="note">Optional read-only Exness Trader API account check. Exness states standard MetaTrader accounts cannot connect to this API. This does not connect to the Android MT5 app or place orders. For a standard MT5 demo account, the native Windows MT5 bridge remains the account/execution path. Use this connector only if your account is eligible in Exness Key Management. Credentials stay server-side; this phone sends only your owner token.</p>
     <label for="bridgeUrl" class="k">CLOUDFLARE WORKER URL</label>
     <input id="bridgeUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://your-worker.your-name.workers.dev" style="width:100%;margin:7px 0 12px;padding:13px;border-radius:10px;border:1px solid #263b57;background:#080d18;color:#f4f7fb">
     <label for="bridgeToken" class="k">OWNER ACCESS TOKEN</label>
@@ -30,14 +30,14 @@
   const $ = id => document.getElementById(id);
   const urlInput = $("bridgeUrl"), tokenInput = $("bridgeToken"), result = $("bridgeResult"), details = $("bridgeDetails");
   // Verified from successful Cloudflare deployment run 47566765873.
-  const DEFAULT_BRIDGE_URL = "https://gazar-king-exness-bridge.samsbonakaliso.workers.dev";
+  const DEFAULT_BRIDGE_URL = "https://gazar-kings.samsbonakaliso.workers.dev";
   try { urlInput.value = sessionStorage.getItem("gazar.bridge.url") || DEFAULT_BRIDGE_URL; } catch (_) { urlInput.value = DEFAULT_BRIDGE_URL; }
   async function readJson(response, label) {
     const contentType = response.headers.get("content-type") || "";
     const body = await response.text();
     if (!contentType.toLowerCase().includes("application/json")) {
       const hint = /<\s*!doctype|<\s*html/i.test(body)
-        ? " The server returned a website HTML page, not the Exness bridge API. Use the deployed `gazar-king-exness-bridge` Worker URL and deploy `bridge/worker.js` from the `bridge` directory."
+        ? " The server returned a website HTML page, not the Exness bridge API. Check that the configured Cloudflare Worker URL points to the deployed `gazar-kings` Worker and that `bridge/worker.js` was deployed."
         : " The server did not identify its response as JSON.";
       throw new Error(label + " returned a non-JSON response (HTTP " + response.status + ")." + hint);
     }
@@ -77,7 +77,9 @@
       const health = await fetch(base.origin + "/api/health", { cache: "no-store" });
       if (!health.ok) throw new Error("Bridge health check failed (HTTP " + health.status + ").");
       const h = await readJson(health, "Bridge health check");
-      if (h.mode !== "read_only" || h.order_placement !== false) throw new Error("Bridge safety check failed.");
+      if (h.mode !== "read_only" || h.order_placement !== false || h.credentials_in_browser !== false) throw new Error("Bridge safety check failed.");
+      if (h.owner_auth_configured !== true) throw new Error("Worker is online, but its owner-authentication secret is not configured. Set OWNER_TOKEN as a Cloudflare Worker secret.");
+      if (h.broker_api_configured !== true) throw new Error("Worker is online, but its four server-side Exness API settings are incomplete. Configure them in Cloudflare Worker settings; never paste private credentials into this app or chat.");
       const response = await fetch(base.origin + "/api/account", {
         method: "GET", cache: "no-store", headers: { "Authorization": "Bearer " + token, "Accept": "application/json" }
       });

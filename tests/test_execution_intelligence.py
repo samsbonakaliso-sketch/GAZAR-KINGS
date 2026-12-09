@@ -160,6 +160,68 @@ class ExecutionIntelligenceTests(unittest.TestCase):
         )
         self.assertTrue(assessment.approved)
         self.assertEqual(assessment.volume, .06)
+    def test_research_mid_alignment_passes_with_verified_mapping_and_fresh_quotes(self):
+        from gazar.execution_intelligence import assess_research_quote_alignment
+        result = assess_research_quote_alignment(
+            research_instrument="XAUUSD", broker_symbol="XAUUSDm",
+            symbol_mapping_verified=True, price_type="MID",
+            research_price=2000.10, research_as_of=1000,
+            broker_quote=QuoteSnapshot(2000.00, 2000.02, 1001),
+            now=1002, max_age_seconds=120, max_deviation_bps=1,
+        )
+        self.assertTrue(result.aligned)
+        self.assertAlmostEqual(result.broker_mid, 2000.01)
+        self.assertLessEqual(result.deviation_bps, 1)
+
+    def test_research_mid_alignment_fails_closed_on_unverified_mapping(self):
+        from gazar.execution_intelligence import assess_research_quote_alignment
+        result = assess_research_quote_alignment(
+            research_instrument="XAUUSD", broker_symbol="XAUUSDm",
+            symbol_mapping_verified=False, price_type="MID",
+            research_price=2000.01, research_as_of=1000,
+            broker_quote=QuoteSnapshot(2000.00, 2000.02, 1001), now=1002,
+        )
+        self.assertFalse(result.aligned)
+        self.assertTrue(any("mapping" in item for item in result.vetoes))
+
+    def test_research_mid_alignment_rejects_stale_or_future_data(self):
+        from gazar.execution_intelligence import assess_research_quote_alignment
+        stale = assess_research_quote_alignment(
+            research_instrument="XAUUSD", broker_symbol="XAUUSDm",
+            symbol_mapping_verified=True, price_type="MID",
+            research_price=2000.01, research_as_of=800,
+            broker_quote=QuoteSnapshot(2000.00, 2000.02, 1001), now=1002,
+            max_age_seconds=120,
+        )
+        future = assess_research_quote_alignment(
+            research_instrument="XAUUSD", broker_symbol="XAUUSDm",
+            symbol_mapping_verified=True, price_type="MID",
+            research_price=2000.01, research_as_of=1003,
+            broker_quote=QuoteSnapshot(2000.00, 2000.02, 1001), now=1002,
+        )
+        self.assertFalse(stale.aligned)
+        self.assertFalse(future.aligned)
+
+    def test_research_mid_alignment_rejects_price_basis_and_divergence(self):
+        from gazar.execution_intelligence import assess_research_quote_alignment
+        wrong_basis = assess_research_quote_alignment(
+            research_instrument="XAUUSD", broker_symbol="XAUUSDm",
+            symbol_mapping_verified=True, price_type="LAST",
+            research_price=2000.01, research_as_of=1000,
+            broker_quote=QuoteSnapshot(2000.00, 2000.02, 1001), now=1002,
+        )
+        divergence = assess_research_quote_alignment(
+            research_instrument="XAUUSD", broker_symbol="XAUUSDm",
+            symbol_mapping_verified=True, price_type="MID",
+            research_price=2010.0, research_as_of=1000,
+            broker_quote=QuoteSnapshot(2000.00, 2000.02, 1001), now=1002,
+            max_deviation_bps=5,
+        )
+        self.assertFalse(wrong_basis.aligned)
+        self.assertFalse(divergence.aligned)
+        self.assertTrue(any("diverges" in item for item in divergence.vetoes))
 
 
-if __name__ == '__main__': unittest.main()
+
+if __name__ == '__main__':
+    unittest.main()

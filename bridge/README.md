@@ -30,7 +30,7 @@ The Free plan currently includes 100,000 Worker requests per day and 10 ms CPU t
 
 1. Create/sign in to a Cloudflare account and open **Workers & Pages**.
 2. Choose **Create application → GitHub**, authorize GitHub, and select `samsbonakaliso-sketch/GAZAR-KINGS`.
-3. Configure the Worker name as `gazar-king-exness-bridge`, production branch `main`, and root directory `bridge`. Leave the build command empty and use deploy command `npx wrangler deploy`. The root directory contains the Wrangler config and Worker entry point.
+3. Use the Worker name `gazar-kings` from `bridge/wrangler.toml`, production branch `main`, and root directory `bridge`. Do not rename the Worker unless you also update the mobile app default URL and deployment configuration. Leave the build command empty and use deploy command `npx wrangler deploy`. The root directory contains the Wrangler config and Worker entry point.
 4. Save and deploy. Cloudflare will build and publish the Worker to its `workers.dev` subdomain. See [Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/).
 5. In Worker **Settings → Variables and Secrets**, set:
    - Plaintext variable `ALLOWED_ORIGIN` = `https://samsbonakaliso-sketch.github.io`
