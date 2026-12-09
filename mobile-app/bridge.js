@@ -29,8 +29,9 @@
     <p class="note">This proves account connectivity only. It does not provide quotes or authorize orders. Live trading and order placement remain disabled.</p>`;
   const $ = id => document.getElementById(id);
   const urlInput = $("bridgeUrl"), tokenInput = $("bridgeToken"), result = $("bridgeResult"), details = $("bridgeDetails");
-  // Do not guess the Cloudflare account subdomain: require the exact deployed URL from the owner.
-  try { urlInput.value = sessionStorage.getItem("gazar.bridge.url") || ""; } catch (_) { urlInput.value = ""; }
+  // Verified from successful Cloudflare deployment run 47566765873.
+  const DEFAULT_BRIDGE_URL = "https://gazar-king-exness-bridge.samsbonakaliso.workers.dev";
+  try { urlInput.value = sessionStorage.getItem("gazar.bridge.url") || DEFAULT_BRIDGE_URL; } catch (_) { urlInput.value = DEFAULT_BRIDGE_URL; }
   async function readJson(response, label) {
     const contentType = response.headers.get("content-type") || "";
     const body = await response.text();
@@ -53,8 +54,8 @@
     tokenInput.value = "";
     details.hidden = true;
     try { sessionStorage.removeItem("gazar.bridge.url"); } catch (_) {}
-    urlInput.value = "";
-    status("Session cleared. Enter the exact URL shown by your deployed Cloudflare Worker; no broker credentials were stored on this device.");
+    urlInput.value = DEFAULT_BRIDGE_URL;
+    status("Session cleared. The verified deployed Cloudflare Worker URL has been restored; no broker credentials were stored on this device.");
   });
   $("bridgeConnect").addEventListener("click", async () => {
     const rawUrl = urlInput.value.trim().replace(/\/$/, "");
