@@ -160,11 +160,6 @@ class ExecutionIntelligenceTests(unittest.TestCase):
         )
         self.assertTrue(assessment.approved)
         self.assertEqual(assessment.volume, .06)
-
-
-if __name__ == '__main__': unittest.main()
-
-
 if __name__ == '__main__': unittest.main()
 
     def test_research_mid_alignment_passes_with_verified_mapping_and_fresh_quotes(self):
@@ -227,3 +222,7 @@ if __name__ == '__main__': unittest.main()
         self.assertFalse(wrong_basis.aligned)
         self.assertFalse(divergence.aligned)
         self.assertTrue(any("diverges" in item for item in divergence.vetoes))
+
+
+if __name__ == '__main__':
+    unittest.main()
