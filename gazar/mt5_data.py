@@ -93,6 +93,8 @@ class ResearchCandleProvenance:
     source_as_of_utc: int
     retrieved_at_utc: int
     source_reference: str
+    license_reference: str
+    license_status: str
     price_type: str
     units: str
     symbol_mapping: str
@@ -102,7 +104,8 @@ class ResearchCandleProvenance:
     def __post_init__(self) -> None:
         required = (
             self.provider, self.instrument, self.timeframe, self.source_reference,
-            self.price_type, self.units, self.symbol_mapping, self.timezone,
+            self.license_reference, self.license_status, self.price_type,
+            self.units, self.symbol_mapping, self.timezone,
         )
         if any(not isinstance(value, str) or not value.strip() for value in required):
             raise ValueError("Research candle provenance fields must be non-empty")
@@ -112,6 +115,13 @@ class ResearchCandleProvenance:
                 raise ValueError(f"{name} must be a positive UTC Unix timestamp")
         if self.source_as_of_utc > self.retrieved_at_utc:
             raise ValueError("Source timestamp cannot be later than retrieval timestamp")
+        if self.license_status not in {
+            "VERIFIED_PERSONAL_USE", "VERIFIED_COMMERCIAL_USE",
+            "UNVERIFIED", "PROHIBITED",
+        }:
+            raise ValueError("Research provenance license status is unsupported")
+        if self.license_status in {"UNVERIFIED", "PROHIBITED"}:
+            raise ValueError("Research data cannot be admitted without verified usage rights")
         if self.timeframe not in TIMEFRAME_SECONDS:
             raise ValueError("Research provenance timeframe is unsupported")
         if self.timezone != "UTC" or self.closed is not True:
