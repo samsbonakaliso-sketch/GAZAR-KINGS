@@ -85,12 +85,54 @@ class MarketDataSnapshot:
 
 
 @dataclass(frozen=True)
+class ResearchCandleProvenance:
+    """Auditable identity and timing metadata supplied by a research data source."""
+    provider: str
+    instrument: str
+    timeframe: str
+    source_as_of_utc: int
+    retrieved_at_utc: int
+    source_reference: str
+    price_type: str
+    units: str
+    symbol_mapping: str
+    timezone: str = "UTC"
+    closed: bool = True
+
+    def __post_init__(self) -> None:
+        required = (
+            self.provider, self.instrument, self.timeframe, self.source_reference,
+            self.price_type, self.units, self.symbol_mapping, self.timezone,
+        )
+        if any(not isinstance(value, str) or not value.strip() for value in required):
+            raise ValueError("Research candle provenance fields must be non-empty")
+        for name in ("source_as_of_utc", "retrieved_at_utc"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ValueError(f"{name} must be a positive UTC Unix timestamp")
+        if self.source_as_of_utc > self.retrieved_at_utc:
+            raise ValueError("Source timestamp cannot be later than retrieval timestamp")
+        if self.timeframe not in TIMEFRAME_SECONDS:
+            raise ValueError("Research provenance timeframe is unsupported")
+        if self.timezone != "UTC" or self.closed is not True:
+            raise ValueError("Research candle timestamps must be UTC and candles closed")
+
+
+@dataclass(frozen=True)
+class ResearchCandleBatch:
+    candles: tuple[Candle, ...]
+    quality: DataQuality
+    provenance: ResearchCandleProvenance
+
+
+@dataclass(frozen=True)
 class ResearchMarketDataSnapshot:
     """Broker-independent closed-candle snapshot; deliberately contains no quote."""
     symbol: str
     candles: dict[str, list[Candle]]
     quality: dict[str, DataQuality]
     synchronization: dict[str, Any]
+    provenance: dict[str, ResearchCandleProvenance]
 
 
 @runtime_checkable
@@ -99,7 +141,7 @@ class ResearchCandleProvider(Protocol):
     def fetch_closed_candles(
         self, symbol: str, timeframe: str, count: int = 500,
         now: int | None = None,
-    ) -> tuple[list[Candle], DataQuality]:
+    ) -> ResearchCandleBatch:
         ...
 
 
@@ -1150,12 +1192,23 @@ def collect_research_market_data(
     )
     series: dict[str, list[Candle]] = {}
     quality: dict[str, DataQuality] = {}
+    provenance: dict[str, ResearchCandleProvenance] = {}
     for timeframe in REQUIRED_TIMEFRAMES:
-        supplied, source_report = provider.fetch_closed_candles(
+        batch = provider.fetch_closed_candles(
             requested_symbol, timeframe, bars, now=cutoff,
         )
+        if not isinstance(batch, ResearchCandleBatch):
+            raise TypeError("Research provider must return ResearchCandleBatch")
+        source_report = batch.quality
+        source_provenance = batch.provenance
+        if source_provenance.timeframe != timeframe:
+            raise ValueError("Research provenance timeframe does not match request")
+        if source_provenance.retrieved_at_utc > cutoff:
+            raise ValueError("Research data retrieval timestamp is after collection cutoff")
+        if source_provenance.source_as_of_utc > cutoff:
+            raise ValueError("Research source timestamp is after collection cutoff")
         normalized, normalized_report = normalize_rates(
-            (candle.to_dict() for candle in supplied),
+            (candle.to_dict() for candle in batch.candles),
             symbol=requested_symbol,
             timeframe=timeframe,
             now=cutoff,
@@ -1172,12 +1225,13 @@ def collect_research_market_data(
         )
         series[timeframe] = normalized
         quality[timeframe] = report
+        provenance[timeframe] = source_provenance
         store.save(requested_symbol, timeframe, normalized)
 
     synchronization = synchronize_timeframes(
         series, symbol=requested_symbol, cutoff=cutoff,
     )
     return ResearchMarketDataSnapshot(
-        requested_symbol, series, quality, synchronization,
+        requested_symbol, series, quality, synchronization, provenance,
     )
 
