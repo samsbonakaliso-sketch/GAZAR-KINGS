@@ -71,7 +71,8 @@ def test_public_health_reports_only_configuration_presence_not_secret_values():
     mobile = (ROOT / "mobile-app" / "bridge.js").read_text(encoding="utf-8")
     assert "broker_api_configured: brokerConfigured" in source
     assert "owner_auth_configured: ownerAuthConfigured" in source
-    assert "EXN_API_KEY" in mobile and "EXN_PRIVATE_KEY" in mobile
+    assert "server-side Exness API settings" in mobile
+    assert "EXN_API_KEY" not in mobile and "EXN_PRIVATE_KEY" not in mobile
     assert "h.broker_api_configured !== true" in mobile
     assert "h.owner_auth_configured !== true" in mobile
     assert "credentials_in_browser: false" in source
