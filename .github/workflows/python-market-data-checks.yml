@@ -28,5 +28,9 @@ jobs:
           python -m pip install -e . pytest
       - name: Compile application package
         run: python -m compileall -q gazar
+      - name: Check Cloudflare Worker JavaScript syntax
+        run: node --check --input-type=module < bridge/worker.js
+      - name: Check Android bridge JavaScript syntax
+        run: node --check mobile-app/bridge.js
       - name: Run complete Python test suite
         run: python -m pytest -q
