@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gazar-king-exness-bridge
+  group: gazar-kings
   cancel-in-progress: true
 
 jobs:
@@ -33,7 +33,7 @@ jobs:
           test -f bridge/worker.js
           test -f wrangler.toml
           grep -q 'main = "bridge/worker.js"' wrangler.toml
-          grep -q 'name = "gazar-king-exness-bridge"' wrangler.toml
+          grep -q 'name = "gazar-kings"' wrangler.toml
           grep -q 'url.pathname === "/api/health"' bridge/worker.js
           grep -q 'url.pathname !== "/api/account"' bridge/worker.js
           grep -q 'order_placement: false' bridge/worker.js
@@ -69,6 +69,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          WORKER_URL="https://gazar-king-exness-bridge.samsbonakaliso.workers.dev"
+          WORKER_URL="https://gazar-kings.samsbonakaliso.workers.dev"
           RESPONSE="$(curl --fail --silent --show-error --max-time 15 "$WORKER_URL/api/health")"
           python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("mode") == "read_only"; assert d.get("order_placement") is False; assert d.get("credentials_in_browser") is False; print("Deployed Worker health verified: read-only, no order route.")' "$RESPONSE"
