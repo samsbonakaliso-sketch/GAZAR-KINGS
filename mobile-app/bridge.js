@@ -30,7 +30,7 @@
   const $ = id => document.getElementById(id);
   const urlInput = $("bridgeUrl"), tokenInput = $("bridgeToken"), result = $("bridgeResult"), details = $("bridgeDetails");
   // Verified from successful Cloudflare deployment run 47566765873.
-  const DEFAULT_BRIDGE_URL = "https://gazar-king-exness-bridge.samsbonakaliso.workers.dev";
+  const DEFAULT_BRIDGE_URL = "https://gazar-kings.samsbonakaliso.workers.dev";
   try { urlInput.value = sessionStorage.getItem("gazar.bridge.url") || DEFAULT_BRIDGE_URL; } catch (_) { urlInput.value = DEFAULT_BRIDGE_URL; }
   async function readJson(response, label) {
     const contentType = response.headers.get("content-type") || "";
