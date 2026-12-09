@@ -197,12 +197,24 @@ def parse_bls_ics(payload: bytes, *, now_utc: int,
         raise BLSCalendarError("UNTERMINATED_EVENT")
     if not events:
         diagnostics.append("NO_UPCOMING_TIMESTAMPED_EVENTS_IN_HORIZON")
+    source_updated_at_utc = max(source_updates) if source_updates else None
+    if source_updated_at_utc is None:
+        diagnostics.append("SOURCE_UPDATE_TIMESTAMP_UNVERIFIED")
+    elif source_updated_at_utc > now_utc:
+        diagnostics.append("SOURCE_UPDATE_TIMESTAMP_IN_FUTURE")
+    elif now_utc - source_updated_at_utc > 30 * 86400:
+        diagnostics.append("SOURCE_UPDATE_TIMESTAMP_STALE")
+    freshness_verified = (
+        source_updated_at_utc is not None
+        and source_updated_at_utc <= now_utc
+        and now_utc - source_updated_at_utc <= 30 * 86400
+    )
     events.sort(key=lambda event: (event.event_timestamp_utc, event.event_id))
     return BLSCalendarSnapshot(
-        status="READY" if events else "DEGRADED",
+        status="READY" if events and freshness_verified else "DEGRADED",
         provider="bls_official_supplement",
         as_of_utc=now_utc,
-        source_updated_at_utc=max(source_updates) if source_updates else None,
+        source_updated_at_utc=source_updated_at_utc,
         events=tuple(events),
         diagnostics=tuple(dict.fromkeys(diagnostics)),
     )
