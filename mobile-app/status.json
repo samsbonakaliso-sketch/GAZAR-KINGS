@@ -37,7 +37,8 @@
     "gdacs": "DATA_RECEIVED_IN_RECORDED_PROBE",
     "usgs": "DATA_RECEIVED_IN_RECORDED_PROBE",
     "trading_economics": "API_KEY_MISSING",
-    "gdelt": "NETWORK_ERROR",\n    "bls_official_supplement": "INTEGRATED_IN_PYTHON_PIPELINE_NOT_IN_MOBILE_SNAPSHOT"
+    "gdelt": "NETWORK_ERROR",
+    "bls_official_supplement": "INTEGRATED_IN_PYTHON_PIPELINE_NOT_IN_MOBILE_SNAPSHOT"
   },
   "forward_testing": {
     "verified_days": 0,
