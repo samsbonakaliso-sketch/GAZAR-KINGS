@@ -29,7 +29,7 @@ def document():
 
 def test_parses_upcoming_releases_deduplicates_and_preserves_provenance():
     result = parse_bea_calendar(json.dumps(document()).encode(), now_utc=NOW)
-    assert result.status == "READY"
+    assert result.status == "DEGRADED"
     assert result.provider == "bea_official_supplement"
     assert result.coverage == "US_BEA_RELEASES_ONLY"
     assert len(result.events) == 2
@@ -43,6 +43,7 @@ def test_parses_upcoming_releases_deduplicates_and_preserves_provenance():
     }
     assert result.source_updated_at_utc is None
     assert "SOURCE_UPDATE_TIMEZONE_UNSPECIFIED" in result.diagnostics
+    assert "SOURCE_UPDATE_TIME_UNVERIFIED" in result.diagnostics
 
 
 def test_accepts_timezone_aware_source_update_timestamp():
@@ -52,6 +53,7 @@ def test_accepts_timezone_aware_source_update_timestamp():
     assert result.source_updated_at_utc == int(
         datetime(2026, 12, 9, 11, tzinfo=timezone.utc).timestamp()
     )
+    assert result.status == "READY"
 
 
 def test_empty_or_past_only_schedule_is_degraded_not_clear():
