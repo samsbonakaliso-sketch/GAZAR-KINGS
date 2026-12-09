@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from gazar.mt5_data import (Candle, CandleStore, DataQuality, MT5ReadOnlyClient,
+from gazar.mt5_data import (Candle, CandleStore, DataQuality, MarketDataProvider, MT5ReadOnlyClient,
     REQUIRED_TIMEFRAMES, TIMEFRAME_SECONDS, SymbolSnapshot, collect_closed_market_data,
     normalize_rates, synchronize_timeframes, candle_close_time)
 
@@ -67,6 +67,7 @@ class MT5DataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             store = CandleStore(Path(td) / "market.db")
             client = FakeCollector()
+            self.assertIsInstance(client, MarketDataProvider)
             snapshot = collect_closed_market_data(
                 client, store, symbol="XAUUSDm", bars=120, now=100_000,
             )
