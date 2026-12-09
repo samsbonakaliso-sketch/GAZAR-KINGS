@@ -116,3 +116,24 @@ The new Python GitHub Actions workflow has been added and is expected to run on 
 
 
 The first CI pass caught a research-test fixture using timestamps before the Unix epoch for D1 bars. The fixture was corrected to use a valid modern UTC epoch; this was a test-data issue, not a change to candle acceptance rules. The corrected head is awaiting a fresh CI run.
+
+
+## Phase 3 code change — source provenance and usage-rights gate
+
+The research candle contract now returns a typed `ResearchCandleBatch` containing candles, source quality and `ResearchCandleProvenance`. The collector requires per-timeframe provenance for provider, source instrument, source timestamp, retrieval timestamp, source reference, price type, units, symbol mapping and UTC/closed status. It rejects mismatched timeframe/quality metadata, timestamps later than the collection cutoff, and data whose usage rights are unverified or prohibited.
+
+The provenance records an explicit license reference and one of:
+- `VERIFIED_PERSONAL_USE`
+- `VERIFIED_COMMERCIAL_USE`
+- `UNVERIFIED`
+- `PROHIBITED`
+
+Only verified usage statuses are admitted. A personal-use verification must never be promoted to commercial-use permission by configuration alone. No production provider is connected by this change.
+
+## Candidate source assessment (9 December 2026)
+
+- **XAUS API**: candidate independent gold reference source. Its published API describes a no-key spot endpoint with 60-second caching, five-minute sampled intraday points retained for 14 days, and chart candles with interval/range limits. It explicitly describes its prices as indicative mid-market reference rates, not tradable quotes. This is useful for cross-checking and market context, but its five-minute sampled point series is not a substitute for full OHLCV bars, and its spot quote must never be treated as the Exness execution quote. Review endpoint-level source attribution, freshness, rate limits and usage terms before enabling it.
+- **Twelve Data**: publishes precious-metals/forex coverage and a free Basic tier, but its support documentation says Basic/free is not licensed for commercial use and individual plans are for personal/internal use. It may be evaluated for internal testing only after symbol/interval entitlement and applicable license are confirmed; it is not an assumed free commercial source.
+- **Dukascopy**: historical XAUUSD ticks/candles are available through its historical-data ecosystem and third-party downloader tooling, useful as a possible backtest research source. Its client agreement restricts use of its price feed/data derived from it to trading for the client's own account and restricts third-party disclosure absent agreement. Do not redistribute it or assume it can be used in a customer-facing product without written permission. FIX is a separate live feed and does not provide historical prices/candles through FIX.
+
+No source above is currently wired into the runtime. Provider selection remains blocked until source identity, exact instrument mapping, data cadence, timezone, price construction, API reliability, applicable usage rights and historical coverage are validated. Independent gold prices are reference/research data only; broker bid/ask and contract specifications remain authoritative for execution.
