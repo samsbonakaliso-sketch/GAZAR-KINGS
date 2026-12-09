@@ -88,3 +88,13 @@ FRED provides release and release-date endpoints, but API requests require a reg
 - Do not recommend Finance Calendar's free tier for this project.
 - Do not treat GDELT headlines as scheduled macro events.
 - Do not promote third-party scraped calendars to authoritative sources without verifying their terms, freshness, coverage and source-level attribution.
+
+
+### European Central Bank (ECB)
+
+- Official Governing Council meeting and press-conference schedule: https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+- Official monetary-policy decision publication-time guidance: https://www.ecb.europa.eu/press/govcdec/html/index.en.html
+
+The ECB schedule distinguishes monetary-policy meeting Day 1 from Day 2, with the latter followed by a press conference. The ECB states that monetary-policy decisions are published at 14:15 CET on the decision day. The isolated adapter uses the IANA `Europe/Frankfurt` zone to convert the published 14:15 local clock time across CET/CEST seasonal offsets. It parses only Day 2 monetary-policy entries; non-monetary Governing Council meetings and Day 1 are not treated as rate-decision events.
+
+`gazar/ecb_calendar.py` and `tests/test_ecb_calendar.py` provide an isolated read-only adapter and fixture tests. Important limitation: the public meeting schedule does not expose a reliable publisher-update timestamp. The adapter therefore marks every snapshot `DEGRADED`, records `SOURCE_UPDATE_TIMESTAMP_NOT_PUBLISHED_FRESHNESS_UNVERIFIED`, and cannot be admitted as READY scheduled-event coverage until independent freshness evidence is available. It is not connected to runtime event-risk logic and cannot satisfy global calendar coverage.
