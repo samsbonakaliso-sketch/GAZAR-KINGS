@@ -3,7 +3,7 @@
   if (!host) return;
   host.innerHTML = `
     <h3>INDEPENDENT BROKER BRIDGE</h3>
-    <p class="note">Secure server-side Exness API connection. Credentials stay on the bridge server; this phone sends only your owner access token. Read-only mode.</p>
+    <p class="note">Optional read-only Exness Trader API account check. Exness states standard MetaTrader accounts cannot connect to this API. This does not connect to the Android MT5 app or place orders. For a standard MT5 demo account, the native Windows MT5 bridge remains the account/execution path. Use this connector only if your account is eligible in Exness Key Management. Credentials stay server-side; this phone sends only your owner token.</p>
     <label for="bridgeUrl" class="k">CLOUDFLARE WORKER URL</label>
     <input id="bridgeUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://your-worker.your-name.workers.dev" style="width:100%;margin:7px 0 12px;padding:13px;border-radius:10px;border:1px solid #263b57;background:#080d18;color:#f4f7fb">
     <label for="bridgeToken" class="k">OWNER ACCESS TOKEN</label>
