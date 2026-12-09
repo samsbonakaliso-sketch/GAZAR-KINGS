@@ -233,3 +233,61 @@ def test_pipeline_blocks_allocation_for_invalid_trade_plan():
     assert result.trade_validation["approved"] is False
     assert result.advanced_intelligence["allocation_proposal"]["status"] == "BLOCKED_TRADE_PLAN"
     assert result.advanced_intelligence["allocation_proposal"]["approved_legs"] == 0
+
+
+def _research_snapshot_for_pipeline(*, valid=True):
+    from types import SimpleNamespace
+
+    candles = {
+        timeframe: [
+            SimpleNamespace(
+                time=bar.time, open=bar.open, high=bar.high, low=bar.low,
+                close=bar.close, volume=bar.volume,
+            )
+            for bar in rows
+        ]
+        for timeframe, rows in valid_series().items()
+    }
+    quality = {
+        timeframe: SimpleNamespace(valid=valid)
+        for timeframe in candles
+    }
+    provenance = {
+        timeframe: SimpleNamespace(
+            timeframe=timeframe, instrument="XAUUSD",
+            closed=True, timezone="UTC",
+        )
+        for timeframe in candles
+    }
+    return SimpleNamespace(
+        symbol="XAUUSD",
+        candles=candles,
+        quality=quality,
+        provenance=provenance,
+        synchronization={"synchronized": True},
+    )
+
+
+def test_pipeline_analyzes_validated_independent_research_snapshot():
+    result = GazarAnalysisPipeline().analyze_research_snapshot(
+        _research_snapshot_for_pipeline()
+    )
+
+    assert result.symbol == "XAUUSD"
+    assert result.status
+    assert result.fused_scenarios
+
+
+def test_pipeline_fails_closed_on_invalid_research_quality():
+    with pytest.raises(ValueError, match="quality is not valid"):
+        GazarAnalysisPipeline().analyze_research_snapshot(
+            _research_snapshot_for_pipeline(valid=False)
+        )
+
+
+def test_pipeline_fails_closed_on_unsynchronized_research_snapshot():
+    snapshot = _research_snapshot_for_pipeline()
+    snapshot.synchronization = {"synchronized": False}
+
+    with pytest.raises(ValueError, match="not synchronized"):
+        GazarAnalysisPipeline().analyze_research_snapshot(snapshot)
