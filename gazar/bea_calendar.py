@@ -131,8 +131,22 @@ def parse_bea_calendar(payload: bytes, *, now_utc: int,
     ))
     if not events:
         diagnostics.append("NO_UPCOMING_TIMESTAMPED_EVENTS_IN_HORIZON")
+    # A populated schedule is not certified READY until its publisher update
+    # timestamp can be interpreted and freshness checked without guessing.
+    if source_updated_at_utc is None:
+        diagnostics.append("SOURCE_UPDATE_TIME_UNVERIFIED")
+    elif source_updated_at_utc > now_utc:
+        diagnostics.append("SOURCE_UPDATE_TIMESTAMP_IN_FUTURE")
+        source_updated_at_utc = None
+    elif now_utc - source_updated_at_utc > 30 * 86400:
+        diagnostics.append("SOURCE_UPDATE_TIMESTAMP_STALE")
+    freshness_verified = (
+        source_updated_at_utc is not None
+        and source_updated_at_utc <= now_utc
+        and now_utc - source_updated_at_utc <= 30 * 86400
+    )
     return BEACalendarSnapshot(
-        status="READY" if events else "DEGRADED",
+        status="READY" if events and freshness_verified else "DEGRADED",
         provider="bea_official_supplement",
         as_of_utc=now_utc,
         source_updated_at_utc=source_updated_at_utc,
