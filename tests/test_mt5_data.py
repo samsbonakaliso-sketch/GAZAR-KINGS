@@ -92,6 +92,7 @@ class MT5DataTests(unittest.TestCase):
                     "UPSTREAM_FORMING_BAR_REJECTED",
                     snapshot.quality[timeframe].warnings,
                 )
+                self.assertEqual(snapshot.quality[timeframe].rejected, 1)
                 self.assertEqual(
                     store.load("XAUUSD", timeframe),
                     snapshot.candles[timeframe],
