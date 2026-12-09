@@ -25,8 +25,10 @@ Limitations: BLS does not cover BEA GDP/PCE releases, FOMC decisions, other cent
 
 - Official release schedule: https://www.bea.gov/news/schedule/
 - Full release schedule: https://www.bea.gov/news/schedule/full
+- Official machine-readable JSON: https://apps.bea.gov/API/signup/release_dates.json
+- Official calendar-format information: https://www.bea.gov/news/schedule/icalendar
 
-BEA publishes its own scheduled release dates and times, including GDP, personal income/outlays and trade releases. The schedule is an official source, but the current interface is a web schedule rather than a confirmed stable machine API. A parser must be tested against live HTML and retain the source link; it must fail closed on unknown page structure or ambiguous dates.
+BEA publishes a machine-readable JSON release-date file covering GDP, personal income/outlays, trade and other releases. Its timestamps include explicit UTC offsets and can be parsed without scraping HTML. The current `file_last_updated` field is timezone-naive, so the adapter preserves that limitation rather than guessing a timezone; source-update freshness is not certified from that field. BEA coverage is supplemental US coverage only, not a global calendar.
 
 ### Federal Reserve / FOMC
 
@@ -50,7 +52,10 @@ FRED provides release and release-date endpoints, but API requests require a reg
 - GDACS and USGS are natural-disaster alert sources.
 - Provider diagnostics now expose separate scheduled-calendar, geopolitical-news and natural-disaster coverage lanes.
 - Incomplete/degraded event coverage now blocks trading, even when no currently active event was returned.
-- No new official source has yet been admitted into the runtime. This document is a source assessment, not a claim of live connectivity.
+- `gazar/bls_calendar.py` now contains an isolated, fixture-tested BLS ICS adapter. It is not connected to the runtime.
+- `gazar/bea_calendar.py` now contains an isolated, fixture-tested BEA JSON adapter. It is not connected to the runtime.
+- Both adapters remain supplemental US schedules and do not satisfy the configured global scheduled-calendar requirement.
+- No new official source has yet been admitted into the runtime. These adapters are not claims of live connectivity or complete coverage.
 
 ## Admission gates for an official schedule adapter
 
