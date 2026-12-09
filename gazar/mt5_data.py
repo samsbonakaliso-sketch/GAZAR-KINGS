@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import math
 import sqlite3
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Mapping, Protocol, runtime_checkable
 
 TIMEFRAME_SECONDS = {"M1": 60, "M5": 300, "M15": 900, "M30": 1800, "H1": 3600, "H4": 14400, "D1": 86400}
 MT5_TIMEFRAME_NAMES = {"M1": "TIMEFRAME_M1", "M5": "TIMEFRAME_M5", "M15": "TIMEFRAME_M15", "M30": "TIMEFRAME_M30", "H1": "TIMEFRAME_H1", "H4": "TIMEFRAME_H4", "D1": "TIMEFRAME_D1"}
@@ -82,6 +82,28 @@ class MarketDataSnapshot:
     synchronization: dict[str, Any]
     symbol_resolution: dict[str, Any] | None = None
     refresh_diagnostics: tuple[dict[str, Any], ...] = ()
+
+
+@runtime_checkable
+class MarketDataProvider(Protocol):
+    """Read-only normalized market-data contract consumed by the analysis pipeline.
+
+    Implementations must return validated, closed candles and a broker/venue quote
+    snapshot with UTC capture time. Research providers may implement this contract
+    without importing or connecting to MetaTrader5. Execution authorization remains
+    a separate boundary and must independently validate its execution venue.
+    """
+
+    def fetch_closed_candles(
+        self, symbol: str, timeframe: str, count: int = 500,
+        now: int | None = None,
+    ) -> tuple[list[Candle], DataQuality]:
+        ...
+
+    def fetch_symbol_snapshot(
+        self, symbol: str, captured_at: int | None = None,
+    ) -> SymbolSnapshot:
+        ...
 
 
 class MT5DiagnosticsError(RuntimeError):
@@ -944,7 +966,7 @@ class MT5ReadOnlyClient:
             tick_time, tick_age)
 
 
-def collect_closed_market_data(client: MT5ReadOnlyClient, store: CandleStore, *,
+def collect_closed_market_data(client: MarketDataProvider, store: CandleStore, *,
                                symbol: str, bars: int = 300,
                                now: int | None = None,
                                storage_symbol: str | None = None,
