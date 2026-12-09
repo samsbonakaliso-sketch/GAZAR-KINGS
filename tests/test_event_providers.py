@@ -487,6 +487,15 @@ def test_blank_trading_economics_key_is_not_configured(monkeypatch):
     assert status.status == "NOT_CONFIGURED"
     assert status.error_code == "API_KEY_MISSING"
     assert not any("api.tradingeconomics.com" in url for url in calls)
+    assert any(
+        item.startswith("trading_economics: NOT_CONFIGURED")
+        for item in critical_coverage_blockers(snapshot)
+    )
+    assert not any(
+        item.startswith("gdelt:")
+        for item in critical_coverage_blockers(snapshot)
+    )
+    assert snapshot.diagnostics["coverage_lanes"]["scheduled_economic_calendar"]["status"] == "DEGRADED"
 
 
 def test_deduplication_uses_normalized_headline_and_keeps_more_reliable_source():
