@@ -43,3 +43,24 @@ def test_android_bridge_default_matches_verified_cloudflare_deployment():
     mobile = (ROOT / "mobile-app" / "bridge.js").read_text(encoding="utf-8")
     assert 'const DEFAULT_BRIDGE_URL = "https://gazar-king-exness-bridge.samsbonakaliso.workers.dev";' in mobile
     assert "Verified from successful Cloudflare deployment run" in mobile
+
+
+def test_exness_worker_preserves_zero_balances_and_checks_account_identity():
+    source = (ROOT / "bridge" / "worker.js").read_text(encoding="utf-8")
+    assert "balance: state.balance ?? null" in source
+    assert "equity: state.equity ?? null" in source
+    assert "used_margin: state.used_margin ?? null" in source
+    assert "String(account.account_id) !== env.EXN_ACCOUNT_ID" in source
+
+
+def test_mobile_bridge_worker_hostname_matches_wrangler_worker_name():
+    import re
+    import tomllib
+
+    config = tomllib.loads((ROOT / "wrangler.toml").read_text(encoding="utf-8"))
+    mobile = (ROOT / "mobile-app" / "bridge.js").read_text(encoding="utf-8")
+    match = re.search(r'const DEFAULT_BRIDGE_URL = "https://([^/]+)";', mobile)
+    assert match, "Mobile bridge must declare one explicit HTTPS default Worker URL"
+    hostname = match.group(1)
+    assert hostname.split(".", 1)[0] == config["name"]
+    assert config["vars"]["ALLOWED_ORIGIN"] == "https://samsbonakaliso-sketch.github.io"
