@@ -37,3 +37,9 @@ def test_android_pwa_loads_bridge_module_and_caches_it():
     assert 'id="bridgePanel"' in html
     assert 'src="./bridge.js"' in html
     assert "'./bridge.js'" in worker
+
+
+def test_android_bridge_default_matches_verified_cloudflare_deployment():
+    mobile = (ROOT / "mobile-app" / "bridge.js").read_text(encoding="utf-8")
+    assert 'const DEFAULT_BRIDGE_URL = "https://gazar-king-exness-bridge.samsbonakaliso.workers.dev";' in mobile
+    assert "Verified from successful Cloudflare deployment run" in mobile
