@@ -66,6 +66,49 @@ class GazarAnalysisPipeline:
         self.fusion_engine = fusion_engine or MultiTimeframeFusionEngine()
         self.portfolio_engine = portfolio_engine or PortfolioRiskEngine()
 
+
+    def analyze_research_snapshot(self, snapshot: Any, **analysis_options: Any) -> PipelineSnapshot:
+        """Analyze a validated broker-independent research snapshot.
+
+        This is research/signal analysis only. It does not supply an execution quote,
+        account state, trade authorization, or an order-submission path.
+        """
+        required = tuple(REQUIRED_TIMEFRAMES)
+        if not isinstance(getattr(snapshot, "symbol", None), str) or not snapshot.symbol.strip():
+            raise ValueError("Research snapshot must contain a non-empty symbol")
+        if not isinstance(getattr(snapshot, "synchronization", None), Mapping):
+            raise TypeError("Research snapshot synchronization metadata is required")
+        if snapshot.synchronization.get("synchronized") is not True:
+            raise ValueError("Research snapshot timeframes are not synchronized")
+        candles = getattr(snapshot, "candles", None)
+        quality = getattr(snapshot, "quality", None)
+        provenance = getattr(snapshot, "provenance", None)
+        if not all(isinstance(item, Mapping) for item in (candles, quality, provenance)):
+            raise TypeError("Research snapshot candles, quality and provenance must be mappings")
+
+        series: dict[str, list[Bar]] = {}
+        for timeframe in required:
+            if timeframe not in candles or timeframe not in quality or timeframe not in provenance:
+                raise ValueError(f"Research snapshot is missing {timeframe} data or provenance")
+            report = quality[timeframe]
+            if getattr(report, "valid", False) is not True:
+                raise ValueError(f"Research snapshot quality is not valid for {timeframe}")
+            source = provenance[timeframe]
+            if getattr(source, "timeframe", None) != timeframe:
+                raise ValueError(f"Research provenance timeframe mismatch for {timeframe}")
+            if getattr(source, "instrument", "").casefold() != snapshot.symbol.casefold():
+                raise ValueError(f"Research provenance instrument mismatch for {timeframe}")
+            if getattr(source, "closed", None) is not True or getattr(source, "timezone", None) != "UTC":
+                raise ValueError(f"Research candles must be closed UTC bars for {timeframe}")
+            rows = candles[timeframe]
+            if not rows:
+                raise ValueError(f"Research snapshot has no {timeframe} candles")
+            series[timeframe] = [
+                Bar(row.time, row.open, row.high, row.low, row.close, row.volume)
+                for row in rows
+            ]
+        return self.analyze(symbol=snapshot.symbol, series=series, **analysis_options)
+
     @staticmethod
     def _validate_input(symbol: str, series: Mapping[str, Iterable[Bar]]) -> dict[str, list[Bar]]:
         if not isinstance(symbol, str) or not symbol.strip():
