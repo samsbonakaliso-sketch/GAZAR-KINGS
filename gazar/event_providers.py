@@ -19,6 +19,7 @@ import xml.etree.ElementTree as ET
 from typing import Any, Callable, Mapping
 
 from .event_intelligence import MarketEvent
+from .bls_calendar import BLSCalendarError, BLSCalendarProvider
 
 
 PROVIDER_NAMES = (
@@ -26,6 +27,7 @@ PROVIDER_NAMES = (
     "gdacs",
     "usgs",
     "gdelt",
+    "bls_official_supplement",
 )
 MAX_RESPONSE_BYTES = 2_000_000
 # Scheduled macro releases and unscheduled intelligence are separate coverage lanes.
@@ -494,6 +496,34 @@ def _fetch_economic_calendar(config: ProviderConfig, now: int,
     )
 
 
+def _fetch_bls_calendar(config: ProviderConfig, now: int,
+                        http_get: Callable[[str, float, int], bytes]
+                        ) -> tuple[list[MarketEvent], ProviderStatus]:
+    """Fetch the official BLS release schedule as a supplemental US-only feed."""
+    try:
+        snapshot = BLSCalendarProvider(
+            timeout_seconds=config.timeout_seconds,
+            horizon_days=180,
+            http_get=lambda url, timeout: http_get(url, timeout, 1),
+        ).fetch(now_utc=now)
+        diagnostics = tuple(snapshot.diagnostics)
+        status = ProviderStatus(
+            "bls_official_supplement",
+            snapshot.status,
+            now,
+            len(snapshot.events),
+            "|".join(diagnostics) if diagnostics else None,
+            diagnostics=diagnostics,
+        )
+        return list(snapshot.events), status
+    except BLSCalendarError as exc:
+        code = str(exc) if str(exc) else "BLS_FETCH_FAILED"
+        return [], ProviderStatus(
+            "bls_official_supplement", "DEGRADED", now, 0, code,
+            diagnostics=(code,),
+        )
+
+
 def _xml_text(element: ET.Element, local_name: str) -> str | None:
     for child in element.iter():
         if child.tag.rsplit("}", 1)[-1] == local_name:
@@ -825,6 +855,7 @@ def fetch_event_intelligence(
         "gdacs": _fetch_gdacs,
         "usgs": _fetch_usgs,
         "gdelt": _fetch_gdelt,
+        "bls_official_supplement": _fetch_bls_calendar,
     }
 
     def run_job(name: str):
@@ -902,6 +933,16 @@ def fetch_event_intelligence(
                     "READY"
                     if all(providers.get(name) and providers[name].status == "READY"
                            for name in GEOPOLITICAL_NEWS_PROVIDERS)
+                    else "DEGRADED"
+                ),
+            },
+            "official_us_bls_supplement": {
+                "providers": ["bls_official_supplement"],
+                "coverage": "US_BLS_NATIONAL_OFFICE_RELEASES_ONLY",
+                "status": (
+                    "READY"
+                    if providers.get("bls_official_supplement")
+                    and providers["bls_official_supplement"].status == "READY"
                     else "DEGRADED"
                 ),
             },
