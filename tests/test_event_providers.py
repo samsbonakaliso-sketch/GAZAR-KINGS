@@ -59,11 +59,19 @@ def provider_payloads(*, usgs_generated=NOW, gdelt_articles=None):
         "Importance": 3,
         "URL": "https://calendar.test/cpi",
     }]).encode()
-    return gdacs, usgs, gdelt, calendar
+    bls = (
+        "BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\n"
+        "BEGIN:VEVENT\\r\\nUID:bls-cpi-1\\r\\n"
+        "SUMMARY:Consumer Price Index\\r\\n"
+        f"DTSTAMP:{datetime.fromtimestamp(NOW, timezone.utc).strftime('%Y%m%dT%H%M%SZ')}\\r\\n"
+        f"DTSTART:{datetime.fromtimestamp(NOW + 600, timezone.utc).strftime('%Y%m%dT%H%M%SZ')}\\r\\n"
+        "END:VEVENT\\r\\nEND:VCALENDAR\\r\\n"
+    ).encode()
+    return gdacs, usgs, gdelt, calendar, bls
 
 
 def get_mock(payloads, *, usgs_generated=NOW):
-    gdacs, usgs, gdelt, calendar = payloads
+    gdacs, usgs, gdelt, calendar, bls = payloads
 
     def http_get(url, timeout, max_retries=3):
         # GDELT uses a longer timeout (max of config timeout and 15s)
@@ -81,6 +89,8 @@ def get_mock(payloads, *, usgs_generated=NOW):
         if parsed.netloc == "api.tradingeconomics.com":
             assert "c=test-secret" in parsed.query
             return calendar
+        if parsed.netloc == "www.bls.gov":
+            return bls
         raise AssertionError(f"Unexpected provider host: {parsed.netloc}")
 
     return http_get
@@ -106,6 +116,8 @@ def test_fetches_and_normalizes_all_provider_families():
     assert economic.affected_tags == ("USD",)
     assert by_source["GDACS"].verification_status.startswith("OFFICIAL_ALERT")
     assert by_source["USGS"].event_type == "NATURAL_DISASTER"
+    assert by_source["BLS_OFFICIAL"].verification_status == "OFFICIAL_SCHEDULED_RELEASE_US_BLS"
+    assert snapshot.diagnostics["coverage_lanes"]["official_us_bls_supplement"]["status"] == "READY"
     headline = by_source["GDELT_UNVERIFIED_MEDIA_REPORT"]
     assert headline.verification_status == "UNVERIFIED_MEDIA_REPORT_NOT_CONFIRMED_FACT"
     assert headline.uncertainty_score == 0.9
@@ -333,11 +345,12 @@ def test_real_transport_cache_is_fallback_only_and_never_marked_ready(monkeypatc
     import gazar.event_providers as module
 
     payloads = provider_payloads()
-    gdacs, usgs, gdelt, calendar = payloads
+    gdacs, usgs, gdelt, calendar, bls = payloads
     host_payloads = {
         "www.gdacs.org": gdacs,
         "earthquake.usgs.gov": usgs,
         "api.gdeltproject.org": gdelt,
+        "www.bls.gov": bls,
         "api.tradingeconomics.com": calendar,
     }
     state = {"fail_gdelt": False}
