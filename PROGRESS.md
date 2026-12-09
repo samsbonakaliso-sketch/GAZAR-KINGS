@@ -118,3 +118,13 @@ Wait for a genuine fresh broker-derived candidate with aligned multi-timeframe e
 - Never place Exness private keys or owner token in GitHub source, mobile browser storage, ChatGPT, issues or screenshots. GitHub deployment secrets and Cloudflare Worker runtime secrets are distinct.
 
 - PR #8 current head is CI-green but remains draft/unmerged. No Cloudflare or Pages deployment has been made from the branch; do not claim mobile account connectivity until deployed and authenticated.
+
+
+## Event intelligence coverage correction — 2026-12-09
+
+- Split event provider health into explicit lanes: scheduled economic calendar (Trading Economics only at present), geopolitical news (GDELT), and natural-disaster alerts (GDACS + USGS).
+- GDELT is no longer classified as a scheduled macroeconomic calendar provider. A GDELT outage cannot masquerade as an economic-calendar outage, and GDELT health cannot satisfy the economic-calendar requirement.
+- Corrected a safety gap in `assess_event_risk`: an incomplete/degraded event feed previously reported `trading_allowed=True` when no currently active event was found. It now blocks trading when coverage is incomplete; an empty partial feed is not proof that no high-impact release is scheduled.
+- Active high-impact events continue to block regardless of provider coverage state.
+- No new calendar source has been admitted yet. FRED release-date API requires an API key and its documentation warns that release dates reflect publisher schedules and may not coincide with FRED data availability. No Finance Calendar free-tier integration is proposed.
+- All provider data remains read-only; no broker execution paths were changed.
