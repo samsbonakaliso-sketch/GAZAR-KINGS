@@ -92,3 +92,24 @@ Implemented on this branch:
 - Extended `tests/test_mt5_data.py` so its existing broker-independent fake collector must satisfy the new protocol at runtime.
 
 This is intentionally a narrow seam only. It does not yet make the orchestrator injectable, provide an independent live market feed, or make brokerless strategy assessment execution-ready. A later phase must design the quote/venue distinction carefully: a research feed cannot satisfy broker-authoritative execution quote or account-risk requirements.
+
+
+## Phase 2 code change — explicit research versus execution data
+
+Implemented on this branch:
+
+- Split the data contracts into `ResearchCandleProvider` (closed OHLCV only) and `ExecutionQuoteProvider` (venue quote/specification snapshot).
+- Retained `MarketDataProvider` as a composite protocol so existing MT5 callers remain compatible.
+- Added `ResearchMarketDataSnapshot`, which intentionally has no quote, account, or execution fields.
+- Added `collect_research_market_data`: it can collect all required timeframes from a research-only provider, revalidates bars locally, rejects forming/invalid bars, persists accepted candles, and synchronizes to one UTC cutoff without calling any broker quote method.
+- Upstream source-quality failures remain failures; rejected candle counts are not double-counted.
+- Added tests proving a candle-only fake provider can produce a research snapshot without implementing an execution quote provider, and that an upstream integrity failure remains invalid.
+- Added a focused Python GitHub Actions workflow to compile `gazar` and run `tests/test_mt5_data.py` on the engineering branch and pull requests.
+
+### Explicit boundary
+
+A `ResearchMarketDataSnapshot` is research input only. It must not be passed as an execution quote, symbol specification, account verification, margin calculation or authorization proof. Existing execution flows continue to require their existing MT5/broker snapshot and safety gates.
+
+### Validation status
+
+The new Python GitHub Actions workflow has been added and is expected to run on the next branch push. Until its result is observed, Python tests are **NOT YET VERIFIED**. No live market-data provider is connected and no trade execution has been enabled.
