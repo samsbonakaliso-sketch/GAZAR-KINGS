@@ -19,8 +19,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 ECB_MEETINGS_URL = "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
-ECB_DECISION_TIME_URL = "https://www.ecb.europa.eu/press/govcdec/html/index.en.html"
-ECB_TIMEZONE = "Europe/Frankfurt"
+ECB_DECISION_TIME_URL = "https://www.ecb.europa.eu/press/govcdec/mopo/html/index.en.html"
+ECB_TIMEZONE = "Europe/Berlin"
 ECB_DECISION_LOCAL_TIME = time(14, 15)
 ECB_MAX_RESPONSE_BYTES = 1_000_000
 
