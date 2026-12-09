@@ -26,6 +26,8 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import re
+          import tomllib
           from pathlib import Path
           root = Path("mobile-app")
           required = ["index.html", "manifest.webmanifest", "icon.svg", "sw.js", "status.json"]
@@ -42,7 +44,14 @@ jobs:
           for marker in ("status.json", "NOT CONNECTED", "NOT AVAILABLE"):
               if marker not in page:
                   raise SystemExit(f"Mobile page missing expected safety marker: {marker}")
-          print("Mobile companion validation passed; trading remains disabled.")
+          config = tomllib.loads(Path("wrangler.toml").read_text(encoding="utf-8"))
+          bridge = (root / "bridge.js").read_text(encoding="utf-8")
+          match = re.search(r'const DEFAULT_BRIDGE_URL = "https://([^/]+)";', bridge)
+          if not match or match.group(1).split(".", 1)[0] != config["name"]:
+              raise SystemExit("Mobile default Worker hostname does not match wrangler.toml.")
+          if config["vars"]["ALLOWED_ORIGIN"] != "https://samsbonakaliso-sketch.github.io":
+              raise SystemExit("Cloudflare Worker ALLOWED_ORIGIN does not match the GitHub Pages origin.")
+          print("Mobile files, Worker URL, CORS origin and read-only status validated.")
           PY
       - name: Configure Pages
         uses: actions/configure-pages@v6
