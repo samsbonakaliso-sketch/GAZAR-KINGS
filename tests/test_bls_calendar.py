@@ -16,7 +16,7 @@ def calendar(*events):
 
 
 def vevent(uid="cpi-1", summary="Consumer Price Index", start="20261210T083000",
-           params=";TZID=America/New_York", extra=""):
+           params=";TZID=America/New_York", extra="DTSTAMP:20261209T110000Z\r\n"):
     return (
         "BEGIN:VEVENT\r\n"
         f"UID:{uid}\r\n"
@@ -93,6 +93,25 @@ def test_provider_uses_injected_transport_and_exact_official_endpoint():
     result = provider.fetch(now_utc=NOW)
     assert result.status == "READY"
     assert seen == [(BLS_ICS_URL, 5.0)]
+
+
+
+def test_missing_stale_and_future_source_update_timestamps_degrade():
+    missing = parse_bls_ics(calendar(vevent(extra="")), now_utc=NOW)
+    stale = parse_bls_ics(
+        calendar(vevent(extra="DTSTAMP:20261001T110000Z\\r\\n")),
+        now_utc=NOW,
+    )
+    future = parse_bls_ics(
+        calendar(vevent(extra="DTSTAMP:20261210T110000Z\\r\\n")),
+        now_utc=NOW,
+    )
+    assert missing.status == "DEGRADED"
+    assert "SOURCE_UPDATE_TIMESTAMP_UNVERIFIED" in missing.diagnostics
+    assert stale.status == "DEGRADED"
+    assert "SOURCE_UPDATE_TIMESTAMP_STALE" in stale.diagnostics
+    assert future.status == "DEGRADED"
+    assert "SOURCE_UPDATE_TIMESTAMP_IN_FUTURE" in future.diagnostics
 
 
 def test_ambiguous_dst_wall_time_is_rejected():
