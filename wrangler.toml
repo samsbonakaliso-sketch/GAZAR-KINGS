@@ -1,7 +1,7 @@
 # Root-level Cloudflare configuration for the Android Exness bridge.
 # This lets the existing Cloudflare Git integration deploy correctly even
 # when its root directory is set to "." rather than "bridge".
-name = "gazar-king-exness-bridge"
+name = "gazar-kings"
 main = "bridge/worker.js"
 compatibility_date = "2026-12-05"
 workers_dev = true
