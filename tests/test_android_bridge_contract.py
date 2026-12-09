@@ -41,6 +41,5 @@ def test_android_pwa_loads_bridge_module_and_caches_it():
 
 def test_android_bridge_does_not_guess_cloudflare_account_subdomain():
     mobile = (ROOT / "mobile-app" / "bridge.js").read_text(encoding="utf-8")
-    assert "samsbonakaliso.workers.dev" not in mobile
-    assert "DEFAULT_BRIDGE_URL = \"\"" not in mobile
-    assert "Enter the exact URL shown by your deployed Cloudflare Worker" in mobile
+    assert 'const DEFAULT_BRIDGE_URL = "https://gazar-king-exness-bridge.samsbonakaliso.workers.dev";' in mobile
+    assert "Verified from successful Cloudflare deployment run" in mobile
