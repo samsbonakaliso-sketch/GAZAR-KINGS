@@ -158,6 +158,12 @@ export default {
       const host = await resolveAccessPoint(env, key);
       const accountPath = `/v1/configuration/accounts/${env.EXN_ACCOUNT_ID}/account`;
       const account = await signedGet(host, accountPath, env, key);
+      if (!account || typeof account !== "object" || Array.isArray(account)) {
+        throw new Error("Exness account response has an invalid shape.");
+      }
+      if (account.account_id != null && String(account.account_id) !== env.EXN_ACCOUNT_ID) {
+        throw new Error("Exness returned an account ID different from the configured account.");
+      }
       const settings = account.settings && typeof account.settings === "object" ? account.settings : {};
       let snapshot = null;
       let snapshotError = null;
@@ -175,9 +181,9 @@ export default {
         position_id: String(item.position_id || ""),
         instrument: item.instrument || null,
         direction: item.direction || null,
-        volume: item.volume || null,
-        open_price: item.open_price || null,
-        state: item.state || null,
+        volume: item.volume ?? null,
+        open_price: item.open_price ?? null,
+        state: item.state ?? null,
       })) : [];
       return json({
         connected: true,
@@ -188,16 +194,17 @@ export default {
           account_id: String(account.account_id || env.EXN_ACCOUNT_ID),
           account_name: account.account_name || null,
           create_date: account.create_date || null,
-          currency: settings.currency || account.currency || null,
-          leverage: settings.leverage || account.leverage || null,
-          trade_mode: settings.trade_mode || account.trade_mode || null,
-          account_status: settings.account_status || account.account_status || null,
-          execution_mode: settings.execution_mode || account.execution_mode || null,
+          currency: settings.currency ?? account.currency ?? null,
+          leverage: settings.leverage ?? account.leverage ?? null,
+          trade_mode: settings.trade_mode ?? account.trade_mode ?? null,
+          account_status: settings.account_status ?? account.account_status ?? null,
+          execution_mode: settings.execution_mode ?? account.execution_mode ?? null,
         },
         snapshot: snapshot ? {
-          balance: state.balance || null,
-          equity: state.equity || null,
-          used_margin: state.used_margin || null,
+          // Zero is a valid account value; only null/undefined mean unavailable.
+          balance: state.balance ?? null,
+          equity: state.equity ?? null,
+          used_margin: state.used_margin ?? null,
           open_orders: snapshot.orders && Array.isArray(snapshot.orders) ? snapshot.orders.length : 0,
           open_positions: positions.length,
           positions,
