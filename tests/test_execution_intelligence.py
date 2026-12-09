@@ -164,6 +164,9 @@ class ExecutionIntelligenceTests(unittest.TestCase):
 
 if __name__ == '__main__': unittest.main()
 
+
+if __name__ == '__main__': unittest.main()
+
     def test_research_mid_alignment_passes_with_verified_mapping_and_fresh_quotes(self):
         from gazar.execution_intelligence import assess_research_quote_alignment
         result = assess_research_quote_alignment(
