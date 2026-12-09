@@ -93,6 +93,9 @@ class GazarAnalysisPipeline:
             report = quality[timeframe]
             if getattr(report, "valid", False) is not True:
                 raise ValueError(f"Research snapshot quality is not valid for {timeframe}")
+            if (getattr(report, "symbol", None) != snapshot.symbol
+                    or getattr(report, "timeframe", None) != timeframe):
+                raise ValueError(f"Research quality identity mismatch for {timeframe}")
             source = provenance[timeframe]
             if getattr(source, "timeframe", None) != timeframe:
                 raise ValueError(f"Research provenance timeframe mismatch for {timeframe}")
@@ -100,6 +103,19 @@ class GazarAnalysisPipeline:
                 raise ValueError(f"Research provenance instrument mismatch for {timeframe}")
             if getattr(source, "closed", None) is not True or getattr(source, "timezone", None) != "UTC":
                 raise ValueError(f"Research candles must be closed UTC bars for {timeframe}")
+            if getattr(source, "license_status", None) not in {
+                "VERIFIED_PERSONAL_USE", "VERIFIED_COMMERCIAL_USE",
+            }:
+                raise ValueError(f"Research usage rights are not verified for {timeframe}")
+            cutoff = snapshot.synchronization.get("cutoff")
+            retrieved = getattr(source, "retrieved_at_utc", None)
+            source_as_of = getattr(source, "source_as_of_utc", None)
+            if (isinstance(cutoff, bool) or not isinstance(cutoff, int)
+                    or isinstance(retrieved, bool) or not isinstance(retrieved, int)
+                    or isinstance(source_as_of, bool) or not isinstance(source_as_of, int)
+                    or retrieved <= 0 or source_as_of <= 0
+                    or source_as_of > retrieved or retrieved > cutoff):
+                raise ValueError(f"Research provenance timestamps are invalid for {timeframe}")
             rows = candles[timeframe]
             if not rows:
                 raise ValueError(f"Research snapshot has no {timeframe} candles")
