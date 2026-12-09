@@ -80,3 +80,15 @@ The current implementation already provides useful building blocks, so this is a
 ### Implementation status
 
 This pull request adds the architecture decision and records the actual call-path findings. It does **not** claim that independent live market feeds or official calendar adapters have been implemented, that the full test suite has run, or that the system is ready to trade. The next code PR must add the provider interface and contract tests first; only then should individual providers be integrated.
+
+
+## Phase 1 code change — provider-neutral collection seam
+
+Implemented on this branch:
+
+- Added a runtime-checkable `MarketDataProvider` structural Protocol to `gazar/mt5_data.py`. It describes the normalized read-only candle and symbol-snapshot methods consumed by shared collection.
+- Changed `collect_closed_market_data` to depend on that protocol rather than the concrete `MT5ReadOnlyClient` type.
+- Kept `MT5ReadOnlyClient` unchanged as the existing adapter; no broker behavior, order API, risk gate, strategy logic or default runtime wiring was changed.
+- Extended `tests/test_mt5_data.py` so its existing broker-independent fake collector must satisfy the new protocol at runtime.
+
+This is intentionally a narrow seam only. It does not yet make the orchestrator injectable, provide an independent live market feed, or make brokerless strategy assessment execution-ready. A later phase must design the quote/venue distinction carefully: a research feed cannot satisfy broker-authoritative execution quote or account-risk requirements.
