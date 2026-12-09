@@ -44,15 +44,15 @@ def test_parses_timezone_and_preserves_bls_provenance():
 
 def test_unfolds_lines_and_unescapes_summary():
     raw = calendar(
-        "BEGIN:VEVENT\\r\\n"
-        "UID:cpi-folded\\r\\n"
-        "SUMMARY:Consumer Price Index\\\\,\\r\\n Core\\\\n Core\\r\\n"
-        "DTSTART;TZID=America/New_York:20261210T083000\\r\\n"
-        "URL:https://www.bls.gov/news.release/cpi.htm\\r\\n"
-        "END:VEVENT\\r\\n"
+        "BEGIN:VEVENT\r\n"
+        "UID:cpi-folded\r\n"
+        "SUMMARY:Consumer Price Index\\,\r\n Core\\n Core\r\n"
+        "DTSTART;TZID=America/New_York:20261210T083000\r\n"
+        "URL:https://www.bls.gov/news.release/cpi.htm\r\n"
+        "END:VEVENT\r\n"
     )
     event = parse_bls_ics(raw, now_utc=NOW).events[0]
-    assert event.summary == "Consumer Price Index,Core\\n Core"
+    assert event.summary == "Consumer Price Index,Core\n Core"
     assert event.source_url == "https://www.bls.gov/news.release/cpi.htm"
 
 def test_skips_date_only_holidays_but_rejects_date_only_releases():
