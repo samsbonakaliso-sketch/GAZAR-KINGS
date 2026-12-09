@@ -37,7 +37,7 @@ BEA publishes a machine-readable JSON release-date file covering GDP, personal i
 
 The Fed publishes meeting dates/ranges, statements and minutes. Its current calendar labels meeting dates as tentative until confirmed at the preceding meeting. The revised 2027 schedule includes a strategy-only meeting on October 26-27; that meeting should not be described as a rate decision. A statement/release time may be published separately when the decision is announced, but it must not be backfilled into a future meeting window.
 
-`gazar/federal_reserve_calendar.py` now provides an isolated, fixture-tested adapter. It preserves start/end dates with `DATE_ONLY` precision and the source calendar timezone, labels strategy-only meetings, and records an explicit advisory all-day date protection rule. It does not create a `MarketEvent`, midnight timestamp, or exact decision time. The adapter is not connected to runtime event-risk logic and its U.S.-only coverage cannot satisfy global scheduled-calendar requirements.
+`gazar/federal_reserve_calendar.py` now provides an isolated, fixture-tested adapter. It preserves start/end dates with `DATE_ONLY` precision, explicitly leaves the timezone unspecified rather than inferring one, labels strategy-only meetings, and records an advisory block for each published calendar date. It does not create a `MarketEvent`, midnight timestamp, or exact decision time. The adapter is not connected to runtime event-risk logic and its U.S.-only coverage cannot satisfy global scheduled-calendar requirements.
 
 ## Official API candidate with a key requirement
 
