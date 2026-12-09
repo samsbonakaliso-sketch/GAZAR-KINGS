@@ -32,9 +32,12 @@ BEA publishes a machine-readable JSON release-date file covering GDP, personal i
 
 ### Federal Reserve / FOMC
 
-- Meeting calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+- Official meeting calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+- Official FOMC meeting announcements: https://www.federalreserve.gov/newsevents/pressreleases/monetary.htm
 
-The Fed publishes meeting dates, statements and minutes. Some meeting entries identify a meeting date or date range rather than a machine-readable exact release time. Do not invent a timestamp. Until a reliable official exact-time source is available, date-only meeting entries must be represented with explicit date precision and an all-day protection rule, not silently converted to midnight UTC.
+The Fed publishes meeting dates/ranges, statements and minutes. Its current calendar labels meeting dates as tentative until confirmed at the preceding meeting. The revised 2027 schedule includes a strategy-only meeting on October 26-27; that meeting should not be described as a rate decision. A statement/release time may be published separately when the decision is announced, but it must not be backfilled into a future meeting window.
+
+`gazar/federal_reserve_calendar.py` now provides an isolated, fixture-tested adapter. It preserves start/end dates with `DATE_ONLY` precision and the source calendar timezone, labels strategy-only meetings, and records an explicit advisory all-day date protection rule. It does not create a `MarketEvent`, midnight timestamp, or exact decision time. The adapter is not connected to runtime event-risk logic and its U.S.-only coverage cannot satisfy global scheduled-calendar requirements.
 
 ## Official API candidate with a key requirement
 
@@ -54,6 +57,7 @@ FRED provides release and release-date endpoints, but API requests require a reg
 - Incomplete/degraded event coverage now blocks trading, even when no currently active event was returned.
 - `gazar/bls_calendar.py` now contains an isolated, fixture-tested BLS ICS adapter. It is not connected to the runtime.
 - `gazar/bea_calendar.py` now contains an isolated, fixture-tested BEA JSON adapter. It is not connected to the runtime.
+- `gazar/federal_reserve_calendar.py` now contains an isolated, fixture-tested FOMC date-only adapter. It is not connected to the runtime.
 - Both adapters remain supplemental US schedules and do not satisfy the configured global scheduled-calendar requirement.
 - No new official source has yet been admitted into the runtime. These adapters are not claims of live connectivity or complete coverage.
 
