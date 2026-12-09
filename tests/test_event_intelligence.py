@@ -146,17 +146,18 @@ def test_event_type_uncertainty_and_affected_markets_are_reported():
     }
 
 
-def test_incomplete_provider_coverage_is_reported_without_fake_active_event():
+def test_incomplete_provider_coverage_blocks_trading_without_fake_active_event():
     result = assess_event_risk(
         symbol="XAUUSD", timestamp_utc=10_000, events=(),
         feed_as_of_utc=9_990, feed_status="DEGRADED",
     )
     assert result.status == "DEGRADED"
     assert result.provider_status == "DEGRADED"
-    assert result.trading_allowed is True
+    assert result.trading_allowed is False
     assert result.coverage_complete is False
     assert result.active_event_window is False
     assert result.coverage_gap_reasons
+    assert "Trading is blocked" in result.reasons[0]
 
 
 def test_active_event_window_still_blocks_when_coverage_is_incomplete():
