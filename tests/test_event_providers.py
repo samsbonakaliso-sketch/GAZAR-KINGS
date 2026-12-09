@@ -60,12 +60,12 @@ def provider_payloads(*, usgs_generated=NOW, gdelt_articles=None):
         "URL": "https://calendar.test/cpi",
     }]).encode()
     bls = (
-        "BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\n"
-        "BEGIN:VEVENT\\r\\nUID:bls-cpi-1\\r\\n"
-        "SUMMARY:Consumer Price Index\\r\\n"
-        f"DTSTAMP:{datetime.fromtimestamp(NOW, timezone.utc).strftime('%Y%m%dT%H%M%SZ')}\\r\\n"
-        f"DTSTART:{datetime.fromtimestamp(NOW + 600, timezone.utc).strftime('%Y%m%dT%H%M%SZ')}\\r\\n"
-        "END:VEVENT\\r\\nEND:VCALENDAR\\r\\n"
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"
+        "BEGIN:VEVENT\r\nUID:bls-cpi-1\r\n"
+        "SUMMARY:Consumer Price Index\r\n"
+        f"DTSTAMP:{datetime.fromtimestamp(NOW, timezone.utc).strftime('%Y%m%dT%H%M%SZ')}\r\n"
+        f"DTSTART:{datetime.fromtimestamp(NOW + 600, timezone.utc).strftime('%Y%m%dT%H%M%SZ')}\r\n"
+        "END:VEVENT\r\nEND:VCALENDAR\r\n"
     ).encode()
     return gdacs, usgs, gdelt, calendar, bls
 
