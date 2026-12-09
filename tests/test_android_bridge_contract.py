@@ -45,7 +45,7 @@ def test_android_bridge_default_matches_configured_cloudflare_worker():
 
     config = tomllib.loads((ROOT / "bridge" / "wrangler.toml").read_text(encoding="utf-8"))
     mobile = (ROOT / "mobile-app" / "bridge.js").read_text(encoding="utf-8")
-    match = re.search(r'const DEFAULT_BRIDGE_URL = "https://([^/]+)";', mobile)
+    match = re.search(r'const DEFAULT_BRIDGE_URL = "https://([^/"\\']+)";', mobile)
     assert match, "Mobile bridge must declare one explicit HTTPS default Worker URL"
     assert match.group(1) == f'{config["name"]}.samsbonakaliso.workers.dev'
 
