@@ -37,3 +37,10 @@ def test_android_pwa_loads_bridge_module_and_caches_it():
     assert 'id="bridgePanel"' in html
     assert 'src="./bridge.js"' in html
     assert "'./bridge.js'" in worker
+
+
+def test_android_bridge_does_not_guess_cloudflare_account_subdomain():
+    mobile = (ROOT / "mobile-app" / "bridge.js").read_text(encoding="utf-8")
+    assert "samsbonakaliso.workers.dev" not in mobile
+    assert "DEFAULT_BRIDGE_URL = \"\"" not in mobile
+    assert "Enter the exact URL shown by your deployed Cloudflare Worker" in mobile
