@@ -114,6 +114,22 @@ class MT5DataTests(unittest.TestCase):
                     snapshot.candles[timeframe],
                 )
 
+    def test_research_provenance_rejects_unverified_usage_rights(self):
+        with self.assertRaisesRegex(ValueError, "verified usage rights"):
+            ResearchCandleProvenance(
+                provider="unverified-feed",
+                instrument="XAUUSD",
+                timeframe="M1",
+                source_as_of_utc=1_780_000_000,
+                retrieved_at_utc=1_780_000_001,
+                source_reference="https://data.example.test/xauusd",
+                license_reference="https://data.example.test/terms",
+                license_status="UNVERIFIED",
+                price_type="mid",
+                units="USD_per_troy_ounce",
+                symbol_mapping="XAUUSD->XAUUSD",
+            )
+
     def test_research_collection_preserves_upstream_invalid_quality(self):
         class InvalidResearchFeed:
             def fetch_closed_candles(self, symbol, timeframe, count=500, now=None):
