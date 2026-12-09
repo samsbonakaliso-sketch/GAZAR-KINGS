@@ -77,7 +77,9 @@
       const health = await fetch(base.origin + "/api/health", { cache: "no-store" });
       if (!health.ok) throw new Error("Bridge health check failed (HTTP " + health.status + ").");
       const h = await readJson(health, "Bridge health check");
-      if (h.mode !== "read_only" || h.order_placement !== false) throw new Error("Bridge safety check failed.");
+      if (h.mode !== "read_only" || h.order_placement !== false || h.credentials_in_browser !== false) throw new Error("Bridge safety check failed.");
+      if (h.owner_auth_configured !== true) throw new Error("Worker is online, but its owner-authentication secret is not configured. Set OWNER_TOKEN as a Cloudflare Worker secret.");
+      if (h.broker_api_configured !== true) throw new Error("Worker is online, but Exness API configuration is incomplete. Set EXN_API_KEY, EXN_PRIVATE_KEY, EXN_ACCOUNT_ID and EXN_DISCOVERY_BASE_URL as Cloudflare Worker secrets/variables; never paste them into this app or chat.");
       const response = await fetch(base.origin + "/api/account", {
         method: "GET", cache: "no-store", headers: { "Authorization": "Bearer " + token, "Accept": "application/json" }
       });
