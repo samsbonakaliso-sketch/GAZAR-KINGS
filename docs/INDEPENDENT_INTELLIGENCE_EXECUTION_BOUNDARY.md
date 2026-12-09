@@ -113,3 +113,6 @@ A `ResearchMarketDataSnapshot` is research input only. It must not be passed as 
 ### Validation status
 
 The new Python GitHub Actions workflow has been added and is expected to run on the next branch push. Until its result is observed, Python tests are **NOT YET VERIFIED**. No live market-data provider is connected and no trade execution has been enabled.
+
+
+The first CI pass caught a research-test fixture using timestamps before the Unix epoch for D1 bars. The fixture was corrected to use a valid modern UTC epoch; this was a test-data issue, not a change to candle acceptance rules. The corrected head is awaiting a fresh CI run.
