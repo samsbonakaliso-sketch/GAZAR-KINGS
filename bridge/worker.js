@@ -143,7 +143,19 @@ export default {
     }
     const url = new URL(request.url);
     if (url.pathname === "/api/health" && request.method === "GET") {
-      return json({ bridge: "online", mode: "read_only", order_placement: false, credentials_in_browser: false }, 200, cors);
+      const brokerSecrets = ["EXN_API_KEY", "EXN_PRIVATE_KEY", "EXN_ACCOUNT_ID", "EXN_DISCOVERY_BASE_URL"];
+      const brokerConfigured = brokerSecrets.every(name =>
+        typeof env[name] === "string" && env[name].trim().length > 0
+      );
+      const ownerAuthConfigured = typeof env.OWNER_TOKEN === "string" && env.OWNER_TOKEN.length >= 32;
+      return json({
+        bridge: "online",
+        mode: "read_only",
+        order_placement: false,
+        credentials_in_browser: false,
+        broker_api_configured: brokerConfigured,
+        owner_auth_configured: ownerAuthConfigured,
+      }, 200, cors);
     }
     if (url.pathname !== "/api/account" || request.method !== "GET") return json({ error: "Not found." }, 404, cors);
     if (!cors["access-control-allow-origin"]) return json({ error: "Origin not allowed." }, 403);
