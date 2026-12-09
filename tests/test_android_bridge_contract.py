@@ -88,3 +88,14 @@ def test_mobile_explains_exness_trader_api_mt_account_eligibility_limit():
     assert "standard MetaTrader accounts cannot connect to this API" in mobile
     assert "native Windows MT5 bridge" in mobile
     assert "does not connect to the Android MT5 app" in mobile
+
+
+def test_mobile_copy_does_not_claim_standard_mt5_api_compatibility():
+    html = (ROOT / "mobile-app" / "index.html").read_text(encoding="utf-8")
+    mobile = (ROOT / "mobile-app" / "bridge.js").read_text(encoding="utf-8")
+    readme = (ROOT / "bridge" / "README.md").read_text(encoding="utf-8")
+    assert "does not support standard MT5 accounts" in html
+    assert "Standard Exness MT4/MT5 accounts" in html
+    assert "OPTIONAL EXNESS TRADER API — NOT MT5" in mobile
+    assert "gazar-kings" in readme
+    assert "gazar-king-exness-bridge" not in readme
