@@ -99,11 +99,11 @@ def test_provider_uses_injected_transport_and_exact_official_endpoint():
 def test_missing_stale_and_future_source_update_timestamps_degrade():
     missing = parse_bls_ics(calendar(vevent(extra="")), now_utc=NOW)
     stale = parse_bls_ics(
-        calendar(vevent(extra="DTSTAMP:20261001T110000Z\\r\\n")),
+        calendar(vevent(extra="DTSTAMP:20261001T110000Z\r\n")),
         now_utc=NOW,
     )
     future = parse_bls_ics(
-        calendar(vevent(extra="DTSTAMP:20261210T110000Z\\r\\n")),
+        calendar(vevent(extra="DTSTAMP:20261210T110000Z\r\n")),
         now_utc=NOW,
     )
     assert missing.status == "DEGRADED"
