@@ -306,3 +306,92 @@ def simulate_execution(assessment: ExecutionAssessment, req: ExecutionRequest,
     cash = (abs(simulated_fill_price - req.requested_price) / spec.tick_size) * spec.tick_value * assessment.normalized_volume
     return ExecutionSimulation(True, simulated_fill_price, round(slip, 2), round(cash, 2),
                                 "Hypothetical fill accepted; excludes fees, conversion and market impact.")
+
+@dataclass(frozen=True)
+class ResearchQuoteAlignment:
+    """Read-only comparison of an independent reference price to venue mid."""
+    aligned: bool
+    research_price: float
+    broker_mid: float
+    deviation_bps: float
+    research_age_seconds: float
+    reasons: tuple[str, ...]
+    vetoes: tuple[str, ...]
+
+
+def assess_research_quote_alignment(
+    *,
+    research_instrument: str,
+    broker_symbol: str,
+    symbol_mapping_verified: bool,
+    price_type: str,
+    research_price: float,
+    research_as_of: float,
+    broker_quote: QuoteSnapshot,
+    now: float,
+    max_age_seconds: float = 120.0,
+    max_deviation_bps: float = 25.0,
+) -> ResearchQuoteAlignment:
+    """Compare a declared research MID reference with broker bid/ask mid.
+
+    This is a diagnostic gate only: it sends no request and never substitutes
+    the research price for an executable broker quote.
+    """
+    vetoes: list[str] = []
+    reasons: list[str] = []
+    if not isinstance(research_instrument, str) or not research_instrument.strip():
+        vetoes.append("Research instrument identity is missing.")
+    if not isinstance(broker_symbol, str) or not broker_symbol.strip():
+        vetoes.append("Broker symbol identity is missing.")
+    if symbol_mapping_verified is not True:
+        vetoes.append("Research-to-broker symbol mapping is not verified.")
+    if price_type != "MID":
+        vetoes.append("Only an explicitly declared MID reference price is comparable.")
+    numeric = (research_price, research_as_of, broker_quote.bid,
+               broker_quote.ask, broker_quote.timestamp, now,
+               max_age_seconds, max_deviation_bps)
+    if any(isinstance(v, bool) or not isinstance(v, (int, float))
+           or not isfinite(v) for v in numeric):
+        vetoes.append("Prices, timestamps and tolerances must be finite numbers.")
+    if not vetoes:
+        if any(v <= 0 for v in (research_price, broker_quote.bid,
+                                broker_quote.ask, max_age_seconds)):
+            vetoes.append("Prices and maximum age must be positive.")
+        if max_deviation_bps < 0:
+            vetoes.append("Maximum deviation must be non-negative.")
+        if broker_quote.ask < broker_quote.bid:
+            vetoes.append("Broker ask cannot be below bid.")
+        if research_as_of > now or broker_quote.timestamp > now:
+            vetoes.append("Research or broker quote timestamp is in the future.")
+        if now - research_as_of > max_age_seconds:
+            vetoes.append("Independent research reference is stale.")
+        if now - broker_quote.timestamp > max_age_seconds:
+            vetoes.append("Broker quote is stale for cross-feed comparison.")
+    if vetoes:
+        return ResearchQuoteAlignment(
+            False, float(research_price) if isinstance(research_price, (int, float)) and not isinstance(research_price, bool) and isfinite(research_price) else 0.0,
+            (broker_quote.bid + broker_quote.ask) / 2
+            if all(isinstance(v, (int, float)) and not isinstance(v, bool) and isfinite(v)
+                   for v in (broker_quote.bid, broker_quote.ask)) else 0.0,
+            0.0, max(0.0, now - research_as_of)
+            if isinstance(now, (int, float)) and isinstance(research_as_of, (int, float))
+            and not isinstance(now, bool) and not isinstance(research_as_of, bool)
+            and isfinite(now) and isfinite(research_as_of) else 0.0,
+            tuple(reasons), tuple(vetoes),
+        )
+    broker_mid = (broker_quote.bid + broker_quote.ask) / 2
+    deviation_bps = abs(research_price - broker_mid) / broker_mid * 10000
+    age = now - research_as_of
+    if deviation_bps > max_deviation_bps:
+        vetoes.append("Independent research price diverges beyond the configured basis-point tolerance.")
+    if not vetoes:
+        reasons.extend((
+            "Explicit research-to-broker symbol mapping is verified.",
+            "Both price references are fresh and use the declared MID basis.",
+            "Reference price is within the configured deviation tolerance.",
+            "Broker bid/ask remains authoritative for execution.",
+        ))
+    return ResearchQuoteAlignment(
+        not vetoes, research_price, broker_mid, round(deviation_bps, 6),
+        round(age, 3), tuple(reasons), tuple(vetoes),
+    )
