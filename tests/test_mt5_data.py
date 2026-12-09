@@ -74,6 +74,8 @@ class MT5DataTests(unittest.TestCase):
                     source_as_of_utc=now - seconds,
                     retrieved_at_utc=now,
                     source_reference="https://data.example.test/xauusd",
+                    license_reference="https://data.example.test/terms",
+                    license_status="VERIFIED_PERSONAL_USE",
                     price_type="mid",
                     units="USD_per_troy_ounce",
                     symbol_mapping="XAUUSD->XAUUSD",
