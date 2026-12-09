@@ -249,13 +249,18 @@ def _research_snapshot_for_pipeline(*, valid=True):
         for timeframe, rows in valid_series().items()
     }
     quality = {
-        timeframe: SimpleNamespace(valid=valid)
+        timeframe: SimpleNamespace(
+            valid=valid, symbol="XAUUSD", timeframe=timeframe,
+        )
         for timeframe in candles
     }
     provenance = {
         timeframe: SimpleNamespace(
             timeframe=timeframe, instrument="XAUUSD",
             closed=True, timezone="UTC",
+            license_status="VERIFIED_PERSONAL_USE",
+            source_as_of_utc=1_800_000_000,
+            retrieved_at_utc=1_800_000_010,
         )
         for timeframe in candles
     }
@@ -264,7 +269,7 @@ def _research_snapshot_for_pipeline(*, valid=True):
         candles=candles,
         quality=quality,
         provenance=provenance,
-        synchronization={"synchronized": True},
+        synchronization={"synchronized": True, "cutoff": 1_800_000_020},
     )
 
 
@@ -290,4 +295,28 @@ def test_pipeline_fails_closed_on_unsynchronized_research_snapshot():
     snapshot.synchronization = {"synchronized": False}
 
     with pytest.raises(ValueError, match="not synchronized"):
+        GazarAnalysisPipeline().analyze_research_snapshot(snapshot)
+
+
+def test_pipeline_fails_closed_on_unverified_research_usage_rights():
+    snapshot = _research_snapshot_for_pipeline()
+    snapshot.provenance["H1"].license_status = "UNVERIFIED"
+
+    with pytest.raises(ValueError, match="usage rights are not verified"):
+        GazarAnalysisPipeline().analyze_research_snapshot(snapshot)
+
+
+def test_pipeline_fails_closed_on_research_quality_identity_mismatch():
+    snapshot = _research_snapshot_for_pipeline()
+    snapshot.quality["H1"].symbol = "OTHER"
+
+    with pytest.raises(ValueError, match="quality identity mismatch"):
+        GazarAnalysisPipeline().analyze_research_snapshot(snapshot)
+
+
+def test_pipeline_fails_closed_on_research_timestamp_after_cutoff():
+    snapshot = _research_snapshot_for_pipeline()
+    snapshot.provenance["H1"].retrieved_at_utc = 1_800_000_030
+
+    with pytest.raises(ValueError, match="provenance timestamps are invalid"):
         GazarAnalysisPipeline().analyze_research_snapshot(snapshot)
