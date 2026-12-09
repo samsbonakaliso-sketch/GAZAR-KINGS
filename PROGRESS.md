@@ -114,5 +114,7 @@ Wait for a genuine fresh broker-derived candidate with aligned multi-timeframe e
 - Added `docs/ANDROID_EXNESS_BRIDGE_SETUP.md` and a warning in the mobile bridge UI: Exness Help Center states standard MetaTrader accounts cannot connect to Exness API. The optional Trader API Worker must not be presented as a connector for a standard MT5 demo account.
 - For a standard MT5 demo account, native Windows MT5 terminal integration remains the broker account/execution route. Android MT5 does not host the Windows Python bridge or EA.
 - Worker health now reports only booleans for owner-auth and Exness API runtime configuration presence; it never returns secret values. The mobile UI explains incomplete server-side setup without exposing secret identifiers.
-- Latest Android bridge safety workflow on commit f56e8cc passed. Python full suite for that code commit was pending at the time of this checkpoint. Docs commit fd724e3 follows.
+- Latest branch head 30cd9527ef649894ce5c3d62badf9625da535cfb passed Python CI: 585 passed, 36 subtests; Android bridge safety checks passed (run 48405358972).
 - Never place Exness private keys or owner token in GitHub source, mobile browser storage, ChatGPT, issues or screenshots. GitHub deployment secrets and Cloudflare Worker runtime secrets are distinct.
+
+- PR #8 current head is CI-green but remains draft/unmerged. No Cloudflare or Pages deployment has been made from the branch; do not claim mobile account connectivity until deployed and authenticated.
