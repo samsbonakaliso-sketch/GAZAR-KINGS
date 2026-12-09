@@ -87,5 +87,6 @@ def test_provider_uses_injected_transport_and_exact_official_endpoint():
         seen.append((url, timeout)) or json.dumps(document()).encode()
     ))
     result = provider.fetch(now_utc=NOW)
-    assert result.status == "READY"
+    assert result.status == "DEGRADED"
+    assert "SOURCE_UPDATE_TIME_UNVERIFIED" in result.diagnostics
     assert seen == [(BEA_JSON_URL, 5.0)]
