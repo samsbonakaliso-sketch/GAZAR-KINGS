@@ -37,8 +37,10 @@ def test_parses_upcoming_releases_deduplicates_and_preserves_provenance():
     assert all(event.affected_tags == ("USD",) for event in result.events)
     assert all(event.verification_status == "OFFICIAL_SCHEDULED_RELEASE_US_BEA"
                for event in result.events)
-    assert result.events[0].impact == "HIGH"
-    assert result.events[0].event_type == "GDP_RELEASE"
+    assert all(event.impact == "HIGH" for event in result.events)
+    assert {event.event_type for event in result.events} == {
+        "GDP_RELEASE", "INFLATION_RELEASE"
+    }
     assert result.source_updated_at_utc is None
     assert "SOURCE_UPDATE_TIMEZONE_UNSPECIFIED" in result.diagnostics
 
