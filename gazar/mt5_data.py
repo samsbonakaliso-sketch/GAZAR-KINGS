@@ -1167,7 +1167,7 @@ def collect_research_market_data(
             normalized_report,
             valid=bool(normalized_report.valid and source_report.valid),
             received=source_report.received,
-            rejected=normalized_report.rejected + source_report.rejected,
+            rejected=max(normalized_report.rejected, source_report.rejected),
             warnings=warnings,
         )
         series[timeframe] = normalized
