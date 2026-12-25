@@ -76,13 +76,12 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/gazar-bridge
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-Adjust Node and repository paths to the actual installation. The bridge is stateless apart from in-memory access-point caching, so it does not need a writable application directory; remove the `ReadWritePaths` line if that directory is not created.
+Adjust Node and repository paths to the actual installation. The bridge is stateless apart from in-memory access-point caching and does not need a writable application directory.
 
 Enable it with `sudo systemctl daemon-reload`, `sudo systemctl enable --now gazar-bridge`, and inspect status with `sudo systemctl status gazar-bridge`. Logs contain operational errors only; do not add environment dumps.
 
