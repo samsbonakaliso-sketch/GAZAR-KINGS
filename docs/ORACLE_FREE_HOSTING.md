@@ -45,9 +45,9 @@ Create a service-only environment file outside the repository, for example `/etc
 - `HOST=127.0.0.1`
 - `PORT=8787`
 - `ALLOWED_ORIGIN=https://samsbonakaliso-sketch.github.io`
-- `OWNER_TOKEN=` a randomly generated secret of at least 32 characters
+- `OWNER_TOKEN=` a randomly generated secret of at least 32 characters (generate 64 hex characters with `openssl rand -hex 32`)
 - `EXN_API_KEY=` Exness API key identifier
-- `EXN_PRIVATE_KEY=` Exness Ed25519 private key
+- `EXN_PRIVATE_KEY=` Exness Ed25519 private key (use the 128-character hex form or a single-line PKCS#8 PEM value)
 - `EXN_ACCOUNT_ID=` eligible Exness Trader API account ID
 - `EXN_DISCOVERY_BASE_URL=` exact HTTPS Gateway base URL from the Exness DNS widget
 
