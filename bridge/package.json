@@ -1,0 +1,12 @@
+{
+  "name": "gazar-king-readonly-bridge",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test oracle-server.test.mjs",
+    "start": "node oracle-server.mjs"
+  }
+}
