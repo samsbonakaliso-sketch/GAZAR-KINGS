@@ -342,6 +342,7 @@ GAZAR_AI_Hybrid_Starter/
 | `docs/DEMO_QUICK_START.md` | Read-only validation workflow |
 | `docs/DEMO_TRADING_READINESS_REPORT.md` | Gate status, remaining blockers |
 | `docs/FINAL_PROJECT_STATUS.md` | Complete verification record |
+| `docs/ORACLE_FREE_HOSTING.md` | Free Oracle Cloud read-only bridge deployment |
 
 ---
 
