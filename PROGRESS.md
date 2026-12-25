@@ -89,7 +89,12 @@ One integrated, fail-closed, autonomous EXNESS MT5 **DEMO-only** application on 
 - Added `bridge/package.json` (Node.js 20+, no third-party runtime dependencies), `bridge/oracle-server.test.mjs`, and `.github/workflows/oracle-bridge-tests.yml`.
 - Updated `mobile-app/bridge.js` to accept any valid HTTPS bridge hostname instead of requiring `workers.dev`; removed the hardcoded Cloudflare URL. Owner token remains session-only.
 - Added `docs/ORACLE_FREE_HOSTING.md` and updated bridge/engineering documentation.
-- Branch: `feature/oracle-free-hosting`. CI tests are pending PR execution; no local test result is claimed here.
+- Branch: `feature/oracle-free-hosting`; PR #9 is open and unmerged.
+- Initial CI exposed one obsolete test that required the old `workers.dev` default; the test was updated to assert provider-neutral HTTPS configuration instead of deleting the contract.
+- Latest code CI: Oracle bridge runtime tests **passed** (run [51771383952](https://github.com/samsbonakaliso-sketch/GAZAR-KINGS/actions/runs/51771383952)); Android bridge safety/contract checks **passed** (run [51771383941](https://github.com/samsbonakaliso-sketch/GAZAR-KINGS/actions/runs/51771383941)). The full Python project suite and Windows/MT5 checks were not run in this migration PR.
+- Narrowed the legacy Cloudflare deployment workflow path filter to `bridge/worker.js` and `wrangler.toml`, so Oracle adapter/docs-only changes do not trigger a Cloudflare deployment.
+- Added a phone-friendly Oracle setup outline at `bridge/ORACLE_FREE_TIER.md` alongside the detailed runbook.
+- No changes have reached `main` or the live GitHub Pages/Cloudflare deployment.
 - Not deployed: Oracle account verification, VM provisioning, DNS/TLS, and Exness credentials require owner-side setup. Oracle signup requires a payment card for identity verification; Always Free capacity is regional and idle-instance reclamation applies.
 - No secrets were requested or changed; no broker account was accessed; no orders were sent; live execution remains disabled.
 
