@@ -1,21 +1,27 @@
-# GAZAR KING — Android / Exness independent bridge
+# GAZAR KING — Android / Exness read-only bridge
 
-This Worker is a **read-only** server-side bridge between the GitHub Pages Android PWA and the Exness Trader API. It does not use a laptop, Windows, MetaTrader 5, or an MQL bridge.
+This is a hosting-provider-neutral, read-only server-side bridge between the Android GitHub Pages PWA and the Exness Trader API. The same `worker.js` request handler can run as a Cloudflare Worker or through the dependency-free Node.js HTTP adapter for Oracle Cloud.
+
+## Selected hosting: Oracle Cloud Always Free
+
+The current migration target is OCI Linux + Node.js 22 on an Always Free eligible Ampere A1 VM. Deployment instructions, service setup, TLS, private environment variables, and Android connection steps are in [ORACLE_FREE_HOSTING.md](../docs/ORACLE_FREE_HOSTING.md).
+
+OCI signup requires a valid payment card for identity verification and may apply a temporary authorisation hold. Free compute is subject to region capacity and idle-resource reclamation. Do not create paid resources or upgrade the account to Pay As You Go.
 
 ## Safety boundary
 
-- Only `GET /api/health` and authenticated `GET /api/account` are implemented. The account endpoint reads account configuration and the documented read-only trading snapshot (balance, equity, used margin, open orders, and open positions where available).
+- Only `GET /api/health` and authenticated `GET /api/account` are implemented.
 - There is no order, position mutation, arming, or live-trading endpoint.
-- The API private key and public API key stay in Cloudflare Worker secrets, never in GitHub Pages or browser JavaScript.
-- The phone sends an owner access token to the Worker. The token is not stored in localStorage by the app.
-- Exness access is requested using Trading **Read-only** scope.
+- The API private key and public API key stay in server-side environment secrets, never in GitHub Pages or browser JavaScript.
+- The phone sends an owner access token to the bridge. The token is not stored in localStorage by the app.
+- Exness access must use Trading **Read-only** scope.
 - A successful account read proves API connectivity only. It does not certify a strategy or authorize demo/live orders.
 
 ## Exness prerequisites
 
-1. Exness must show **Key Management** and allow creation of an API key with **Trading → Read-only** scope for the intended account.
-2. Copy the API key ID, private signing key, account ID, and the exact Gateway host shown by Exness' DNS widget.
-3. Do not use a MetaTrader account ID unless Exness confirms that account is eligible for Trader API. Exness' current help page says standard MT4/MT5 accounts cannot connect to this API. A compatible Exness platform account may be required.
+1. Exness must show Key Management and allow creation of an API key with Trading → Read-only scope for the intended account.
+2. Copy the API key ID, private signing key, account ID, and exact Gateway host shown by Exness' DNS widget.
+3. Do not use a MetaTrader account ID unless Exness confirms that account is eligible for Trader API. Standard MT4/MT5 accounts may not be eligible.
 4. Never paste credentials into GitHub, this README, the phone page, or a chat.
 
 Official references:
@@ -24,44 +30,18 @@ Official references:
 - https://www.exness-api.com/authentication/request-signing
 - https://www.exness-api.com/trading/get-started/access-point-host-discovery
 
-## Deploy on the free Cloudflare Workers plan
+## Oracle Node runtime
 
-The Free plan currently includes 100,000 Worker requests per day and 10 ms CPU time per request. This bridge is request-driven and read-only; it is not a persistent always-on trading bot. See [Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
+- `oracle-server.mjs` imports the existing `worker.js` handler and adapts Node's HTTP server to the Web Request/Response interface.
+- `package.json` declares Node.js 20+ and no third-party runtime dependencies.
+- `npm test` checks read-only health output, CORS allow/deny behavior, and rejection of non-GET methods.
+- The adapter binds to `127.0.0.1:8787` by default. Put Nginx + HTTPS in front; do not expose port 8787 publicly.
+- Configure secrets only in a root-controlled environment file or secret manager. Never print or commit secret values.
 
-1. Create/sign in to a Cloudflare account and open **Workers & Pages**.
-2. Choose **Create application → GitHub**, authorize GitHub, and select `samsbonakaliso-sketch/GAZAR-KINGS`.
-3. Configure the Worker name as `gazar-king-exness-bridge`, production branch `main`, and root directory `bridge`. Leave the build command empty and use deploy command `npx wrangler deploy`. The root directory contains the Wrangler config and Worker entry point.
-4. Save and deploy. Cloudflare will build and publish the Worker to its `workers.dev` subdomain. See [Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/).
-5. In Worker **Settings → Variables and Secrets**, set:
-   - Plaintext variable `ALLOWED_ORIGIN` = `https://samsbonakaliso-sketch.github.io`
-   - Secret `OWNER_TOKEN` = a randomly generated value of at least 32 characters. Keep a copy privately; the phone asks for it when connecting.
-   - Secret `EXN_API_KEY` = the Exness public API key identifier.
-   - Secret `EXN_PRIVATE_KEY` = the Exness Ed25519 private key (128 hex characters or unencrypted PKCS#8 PEM).
-   - Secret `EXN_ACCOUNT_ID` = the eligible Exness trading account ID (decimal digits).
-   - Secret `EXN_DISCOVERY_BASE_URL` = the exact HTTPS Gateway base URL shown in Exness Key Management DNS widget, without a path.
-5. Save settings and redeploy if the dashboard requires it.
-6. Test `https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev/api/health`. It should report `mode: read_only` and `order_placement: false`.
-7. Open the GAZAR KING GitHub Pages app on Android. In **Independent broker bridge**, enter the Worker URL and the private owner token, then tap **CONNECT READ-ONLY**.
-8. Confirm that the displayed account ID, currency, leverage and trading status match Exness.
+## Legacy Cloudflare runtime
 
-## Local test / deployment requirements
+The existing Wrangler configuration and Worker source are retained for compatibility/rollback, but the Android app no longer hardcodes a `workers.dev` URL. Oracle is the selected hosting path; Cloudflare is not required for the Android bridge.
 
-Cloudflare Workers supports Web Crypto Ed25519 signing. The code signs the exact Exness GET path, uses a fresh millisecond timestamp, sends the required empty GET idempotency header, and uses the SHA-256 hash of an empty body. It discovers and caches the account Access Point, and refuses redirects or non-Exness HTTPS hosts.
+## Verification limits
 
-No credential values are committed. Do not add a POST route or widen the API scope without a separate security review and explicit approval.
-
-## Automated deployment with GitHub Actions
-
-The repository now includes `.github/workflows/deploy-cloudflare-worker.yml`. It deploys the existing root `wrangler.toml` configuration when bridge code/configuration changes are pushed to `main`, or when manually dispatched from the Actions tab.
-
-One-time GitHub setup:
-
-1. In Cloudflare, create an API token restricted to the intended account with **Workers Scripts: Edit** permission. Do not use a Global API Key.
-2. In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret**.
-3. Add `CLOUDFLARE_API_TOKEN` with that restricted token.
-4. Add `CLOUDFLARE_ACCOUNT_ID` with the Cloudflare account ID.
-5. Open **Actions → Deploy GAZAR KING Exness Read-Only Bridge → Run workflow** to deploy on demand. Future pushes to `bridge/**` or `wrangler.toml` deploy automatically.
-
-The workflow checks the bridge files and read-only route markers before deployment. It does not create, expose, or configure broker credentials. Configure `OWNER_TOKEN`, `EXN_API_KEY`, `EXN_PRIVATE_KEY`, `EXN_ACCOUNT_ID`, and `EXN_DISCOVERY_BASE_URL` separately as Cloudflare Worker secrets. Keep these values out of GitHub source and Actions logs.
-
-The existing GitHub Pages deployment workflow remains separate and unchanged.
+The Node tests do not prove Oracle account signup, VM availability, public TLS, Exness API eligibility, valid private credentials, account connectivity, strategy certification, or Windows MT5 execution. Keep all execution fail-closed and DEMO-only.
