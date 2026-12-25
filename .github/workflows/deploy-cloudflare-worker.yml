@@ -5,9 +5,8 @@ on:
     branches:
       - main
     paths:
-      - "bridge/**"
+      - "bridge/worker.js"
       - "wrangler.toml"
-      - ".github/workflows/deploy-cloudflare-worker.yml"
   workflow_dispatch:
 
 permissions:
