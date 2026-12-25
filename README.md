@@ -2,7 +2,7 @@
 
 **Version 5.1** | **Windows 11** | **Python 3.10+**
 
-A complete, integrated desktop application for autonomous DEMO trading on EXNESS MetaTrader 5. Combines market intelligence, strategy coordination, risk management, event gates, and position lifecycle into one professional interface.
+A complete, integrated desktop application for autonomous DEMO trading research on EXNESS MetaTrader 5. Combines market intelligence, strategy coordination, risk management, event gates, and position lifecycle into one professional interface. The Android PWA uses a separate read-only Exness API bridge; Oracle Cloud Always Free is the selected hosting target. See `docs/ORACLE_FREE_HOSTING.md`.
 
 ---
 
@@ -342,6 +342,7 @@ GAZAR_AI_Hybrid_Starter/
 | `docs/DEMO_QUICK_START.md` | Read-only validation workflow |
 | `docs/DEMO_TRADING_READINESS_REPORT.md` | Gate status, remaining blockers |
 | `docs/FINAL_PROJECT_STATUS.md` | Complete verification record |
+| `docs/ORACLE_FREE_HOSTING.md` | Free Oracle Cloud read-only bridge deployment |
 
 ---
 

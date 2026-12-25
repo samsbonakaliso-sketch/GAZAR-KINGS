@@ -1,0 +1,33 @@
+name: Oracle Bridge Runtime Tests
+
+on:
+  pull_request:
+    paths:
+      - "bridge/**"
+      - "mobile-app/bridge.js"
+      - ".github/workflows/oracle-bridge-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "bridge/**"
+      - "mobile-app/bridge.js"
+      - ".github/workflows/oracle-bridge-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  bridge-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run dependency-free Oracle bridge tests
+        working-directory: bridge
+        run: npm test
+      - name: Check Android bridge JavaScript syntax
+        run: node --check mobile-app/bridge.js
+      - name: Check Worker module syntax
+        run: node --input-type=module --check < bridge/worker.js

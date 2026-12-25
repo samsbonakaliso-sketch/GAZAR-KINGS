@@ -83,5 +83,20 @@ One integrated, fail-closed, autonomous EXNESS MT5 **DEMO-only** application on 
 - `tests/test_orchestrator.py`
 - `tests/test_desktop_app.py`
 
+## Hosting migration continuation — 2026-12-25
+- Selected Oracle Cloud Always Free as the preferred persistent Linux host for the Android read-only Exness bridge; GitHub Pages remains the PWA host and Windows MT5 remains the separate DEMO execution environment.
+- Added `bridge/oracle-server.mjs`, a Node.js HTTP adapter that reuses the existing `bridge/worker.js` request handler without adding routes or changing Exness signing logic.
+- Added `bridge/package.json` (Node.js 20+, no third-party runtime dependencies), `bridge/oracle-server.test.mjs`, and `.github/workflows/oracle-bridge-tests.yml`.
+- Updated `mobile-app/bridge.js` to accept any valid HTTPS bridge hostname instead of requiring `workers.dev`; removed the hardcoded Cloudflare URL. Owner token remains session-only.
+- Added `docs/ORACLE_FREE_HOSTING.md` and updated bridge/engineering documentation.
+- Branch: `feature/oracle-free-hosting`; PR #9 is open and unmerged.
+- Initial CI exposed one obsolete test that required the old `workers.dev` default; the test was updated to assert provider-neutral HTTPS configuration instead of deleting the contract.
+- Latest code CI: Oracle bridge runtime tests **passed** (run [51771383952](https://github.com/samsbonakaliso-sketch/GAZAR-KINGS/actions/runs/51771383952)); Android bridge safety/contract checks **passed** (run [51771383941](https://github.com/samsbonakaliso-sketch/GAZAR-KINGS/actions/runs/51771383941)). The full Python project suite and Windows/MT5 checks were not run in this migration PR.
+- Narrowed the legacy Cloudflare deployment workflow path filter to `bridge/worker.js` and `wrangler.toml`, so Oracle adapter/docs-only changes do not trigger a Cloudflare deployment.
+- Added a phone-friendly Oracle setup outline at `bridge/ORACLE_FREE_TIER.md` alongside the detailed runbook.
+- No changes have reached `main` or the live GitHub Pages/Cloudflare deployment.
+- Not deployed: Oracle account verification, VM provisioning, DNS/TLS, and Exness credentials require owner-side setup. Oracle signup requires a payment card for identity verification; Always Free capacity is regional and idle-instance reclamation applies.
+- No secrets were requested or changed; no broker account was accessed; no orders were sent; live execution remains disabled.
+
 ## Exact next task
 Wait for a genuine fresh broker-derived candidate with aligned multi-timeframe evidence, complete owner-approved staged slippage verification, and then submit only the exact displayed DEMO order after explicit owner approval. Never fabricate a candidate or submit any order automatically.

@@ -41,7 +41,7 @@ The intended broker execution target is Windows + EXNESS MetaTrader 5 DEMO. The 
 - Optional Windows-only MT5 integration: requirements-mt5.txt. Do not install or expect it to work in Linux cloud containers.
 - Python project and pytest configuration: pyproject.toml and pytest.ini.
 - Python source: gazar/. Tests: tests/.
-- Android PWA: mobile-app/. Read-only Cloudflare/Exness bridge: bridge/.
+- Android PWA: mobile-app/. Hosting-provider-neutral, read-only Exness bridge: bridge/. Oracle Node adapter: bridge/oracle-server.mjs.
 - GitHub workflows: .github/workflows/.
 
 For a Linux Codex cloud environment, run:
@@ -99,13 +99,14 @@ Never state Windows/MT5 checks ran unless they actually ran on Windows with the 
 - A noncritical provider's success must not conceal a failed critical provider.
 - Do not add paid APIs or recurring costs without owner approval. Prefer documented genuinely free sources and respect terms/rate limits.
 
-## Android and Cloudflare boundaries
+## Android and read-only bridge boundaries
 
 - PWA is a companion; it cannot control a local Windows MT5 terminal directly.
-- Worker endpoints remain read-only: health and authenticated account snapshot only.
+- Bridge endpoints remain read-only: health and authenticated account snapshot only. Both the Worker runtime and Oracle Node adapter must preserve this exact contract.
 - Preserve strict CORS, owner-token authentication, host allowlists, redirect rejection, secret isolation, and read-only Exness API scope.
 - Keep GitHub Pages free of secrets/private keys.
-- Test mobile routes, service-worker cache versioning, offline behavior, URL configuration, and error states.
+- Test mobile routes, service-worker cache versioning, offline behavior, hosting-provider-neutral HTTPS URL configuration, and error states.
+- Oracle deployment must use a supported Node.js LTS runtime, a loopback-bound application server behind HTTPS reverse proxy, private environment secrets, and no paid OCI resources unless explicitly approved.
 - Deployment success is not account-connectivity proof. Report deployment health, API authentication, and broker eligibility separately.
 
 ## Definition of done

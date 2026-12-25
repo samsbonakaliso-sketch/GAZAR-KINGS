@@ -9,7 +9,7 @@ Continue engineering the existing GAZAR KING project. Do not merely produce an a
 1. Read AGENTS.md, README.md, PROGRESS.md, docs/ENGINEERING_AUDIT_2026-12-09.md, and relevant code/tests.
 2. Re-run portable Linux tests and JS syntax checks. Record exact results; historical counts are not current evidence.
 3. Map modules/dependencies and create a blocker matrix. Identify stale/contradictory docs.
-4. Confirm Android Worker has only read-only routes and every Python execution entry point denies live execution.
+4. Confirm Android bridge has only read-only routes on both Worker and Node runtimes, and every Python execution entry point denies live execution.
 
 ## Phase 1 — Market data and event reliability
 Improve data contracts, freshness, time synchronization, symbol metadata, bar integrity, provider states, retry/backoff, caching, deduplication, and event relevance. Test stale, missing, malformed, contradictory, rate-limited, and unavailable sources. Do not add paid services or MT5 calendar use.
@@ -24,7 +24,7 @@ Audit adaptive learning, scenario, coordination, fusion, and predictive componen
 Audit every order path/state transition. Test sizing, exposure, spread/slippage, stops, margin, correlated exposure, event blocks, idempotency, duplicates, partial fills, rejections, disconnects, reconciliation, restart recovery, and emergency lockout. Keep risk limits unchanged or stricter. Do not submit orders.
 
 ## Phase 5 — Android and cloud operations
-Verify PWA routes, service worker, bridge URL, CORS, owner-token flow, and read-only Worker contract. Add tests/observability. Do not put secrets in source/logs/browser storage. Distinguish deploy health from Exness API eligibility/authentication. Never add Worker order endpoints.
+Verify PWA routes, service worker, provider-neutral bridge URL, CORS, owner-token flow, and read-only contract on both Worker and Oracle Node runtimes. Run `cd bridge && npm test`. Add tests/observability. Do not put secrets in source/logs/browser storage. Distinguish deploy health from Exness API eligibility/authentication. Never add bridge order endpoints.
 
 ## Phase 6 — Certification and handoff
 Produce an evidence-based PASS/FAIL/BLOCKED/NOT RUN readiness report. Update PROGRESS.md and docs. List owner actions that cannot be completed in cloud (Windows MT5 terminal, eligible Exness API account, private provider keys, owner-approved DEMO validation). Keep autonomous order execution blocked until required evidence exists.
