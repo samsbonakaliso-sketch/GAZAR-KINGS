@@ -39,7 +39,12 @@ def test_android_pwa_loads_bridge_module_and_caches_it():
     assert "'./bridge.js'" in worker
 
 
-def test_android_bridge_default_matches_verified_cloudflare_deployment():
+def test_android_bridge_url_is_hosting_provider_neutral_and_https_only():
     mobile = (ROOT / "mobile-app" / "bridge.js").read_text(encoding="utf-8")
-    assert 'const DEFAULT_BRIDGE_URL = "https://gazar-king-exness-bridge.samsbonakaliso.workers.dev";' in mobile
-    assert "Verified from successful Cloudflare deployment run" in mobile
+    assert 'const DEFAULT_BRIDGE_URL = "";' in mobile
+    assert "workers.dev" not in mobile
+    assert 'base.protocol !== "https:"' in mobile
+    assert 'base.pathname !== "/" || base.search || base.hash' in mobile
+    assert "base.username || base.password" in mobile
+    assert "sessionStorage.setItem(\"gazar.bridge.url\"" in mobile
+    assert "localStorage.setItem" not in mobile
