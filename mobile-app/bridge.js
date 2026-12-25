@@ -4,8 +4,8 @@
   host.innerHTML = `
     <h3>INDEPENDENT BROKER BRIDGE</h3>
     <p class="note">Secure server-side Exness API connection. Credentials stay on the bridge server; this phone sends only your owner access token. Read-only mode.</p>
-    <label for="bridgeUrl" class="k">CLOUDFLARE WORKER URL</label>
-    <input id="bridgeUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://your-worker.your-name.workers.dev" style="width:100%;margin:7px 0 12px;padding:13px;border-radius:10px;border:1px solid #263b57;background:#080d18;color:#f4f7fb">
+    <label for="bridgeUrl" class="k">BRIDGE HTTPS URL</label>
+    <input id="bridgeUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://your-bridge-hostname" style="width:100%;margin:7px 0 12px;padding:13px;border-radius:10px;border:1px solid #263b57;background:#080d18;color:#f4f7fb">
     <label for="bridgeToken" class="k">OWNER ACCESS TOKEN</label>
     <input id="bridgeToken" type="password" autocomplete="off" placeholder="Paste your private owner token" style="width:100%;margin:7px 0 12px;padding:13px;border-radius:10px;border:1px solid #263b57;background:#080d18;color:#f4f7fb">
     <div class="actions"><button class="primary" id="bridgeConnect">CONNECT READ-ONLY</button><button id="bridgeClear">CLEAR SESSION</button></div>
@@ -29,15 +29,15 @@
     <p class="note">This proves account connectivity only. It does not provide quotes or authorize orders. Live trading and order placement remain disabled.</p>`;
   const $ = id => document.getElementById(id);
   const urlInput = $("bridgeUrl"), tokenInput = $("bridgeToken"), result = $("bridgeResult"), details = $("bridgeDetails");
-  // Verified from successful Cloudflare deployment run 47566765873.
-  const DEFAULT_BRIDGE_URL = "https://gazar-king-exness-bridge.samsbonakaliso.workers.dev";
+  // Hosting-provider-neutral: the owner supplies the HTTPS bridge URL.
+  const DEFAULT_BRIDGE_URL = "";
   try { urlInput.value = sessionStorage.getItem("gazar.bridge.url") || DEFAULT_BRIDGE_URL; } catch (_) { urlInput.value = DEFAULT_BRIDGE_URL; }
   async function readJson(response, label) {
     const contentType = response.headers.get("content-type") || "";
     const body = await response.text();
     if (!contentType.toLowerCase().includes("application/json")) {
       const hint = /<\s*!doctype|<\s*html/i.test(body)
-        ? " The server returned a website HTML page, not the Exness bridge API. Use the deployed `gazar-king-exness-bridge` Worker URL and deploy `bridge/worker.js` from the `bridge` directory."
+        ? " The server returned a website HTML page, not the Exness bridge API. Check that the URL points to your deployed GAZAR KING bridge service."
         : " The server did not identify its response as JSON.";
       throw new Error(label + " returned a non-JSON response (HTTP " + response.status + ")." + hint);
     }
@@ -55,7 +55,7 @@
     details.hidden = true;
     try { sessionStorage.removeItem("gazar.bridge.url"); } catch (_) {}
     urlInput.value = DEFAULT_BRIDGE_URL;
-    status("Session cleared. The verified deployed Cloudflare Worker URL has been restored; no broker credentials were stored on this device.");
+    status("Session cleared. The bridge URL and owner token have been cleared from this session.");
   });
   $("bridgeConnect").addEventListener("click", async () => {
     const rawUrl = urlInput.value.trim().replace(/\/$/, "");
@@ -63,10 +63,10 @@
     let base;
     try {
       base = new URL(rawUrl);
-      if (base.protocol !== "https:" || !base.hostname.endsWith(".workers.dev")) throw new Error();
+      if (base.protocol !== "https:" || !base.hostname || base.username || base.password) throw new Error();
       if (base.pathname !== "/" || base.search || base.hash) throw new Error();
     } catch (_) {
-      status("Enter the HTTPS workers.dev URL for your deployed bridge.");
+      status("Enter the HTTPS base URL of your deployed GAZAR KING bridge.");
       return;
     }
     if (token.length < 32) { status("Owner token must be at least 32 characters."); return; }
