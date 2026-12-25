@@ -4,7 +4,7 @@ This is a hosting-provider-neutral, read-only server-side bridge between the And
 
 ## Selected hosting: Oracle Cloud Always Free
 
-The current migration target is OCI Linux + Node.js 22 on an Always Free eligible Ampere A1 VM. Deployment instructions, service setup, TLS, private environment variables, and Android connection steps are in [ORACLE_FREE_HOSTING.md](../docs/ORACLE_FREE_HOSTING.md).
+The current migration target is OCI Linux + Node.js 22 on an Always Free eligible Ampere A1 VM. The detailed deployment and TLS runbook is in [ORACLE_FREE_HOSTING.md](../docs/ORACLE_FREE_HOSTING.md); the shorter phone-based setup outline is in [ORACLE_FREE_TIER.md](ORACLE_FREE_TIER.md).
 
 OCI signup requires a valid payment card for identity verification and may apply a temporary authorisation hold. Free compute is subject to region capacity and idle-resource reclamation. Do not create paid resources or upgrade the account to Pay As You Go.
 
